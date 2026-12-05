@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 1,
+  "apps": [
+    {
+      "id": "pocket-scribe-desktop",
+      "name": "Pocket Scribe Desktop",
+      "kind": "source-zip",
+      "asset": "pocket-scribe-desktop-{version}.zip",
+      "checksums": "SHA256SUMS.txt",
+      "installDir": "%USERPROFILE%\\Pocket Scribe",
+      "keep": [".venv", "data", "build", "Pocket Scribe Desktop.exe"],
+      "backup": ["data"],
+      "stop": { "processes": [{ "name": "python.exe", "pathUnder": "{installDir}" }, { "name": "Pocket Scribe Desktop.exe", "pathUnder": "{installDir}" }] },
+      "firstInstall": { "run": "Setup Pocket Scribe Desktop.bat", "admin": false, "interactive": true, "timeoutSec": 3600 },
+      "update": { "run": "\"Setup Pocket Scribe Desktop.bat\" hub", "admin": false, "interactive": false, "timeoutSec": 3600 },
+      "start": { "exe": ".venv\\Scripts\\python.exe", "args": "run.py --no-browser", "hidden": true, "onlyIfWasRunning": true },
+      "health": { "url": "http://127.0.0.1:8765/api/health", "onlyIfStarted": true }
+    }
+  ]
+}
