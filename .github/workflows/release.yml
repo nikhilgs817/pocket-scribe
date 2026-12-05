@@ -1,0 +1,46 @@
+# On a vX.Y.Z tag: run the desktop tests, then publish pocket-scribe-desktop-X.Y.Z.zip (the repository at that tag,
+# without the phone app) with SHA256SUMS.txt. Install Hub installs Pocket Scribe Desktop from these releases.
+# The phone APK is not published here: its Google sign-in is tied to the key it is built with on your PC.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the zip and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP '^__version__\s*=\s*"\K[^"]+' app/__init__.py)
+          if [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match app.__version__ $VERSION"; exit 1
+          fi
+          mkdir -p out
+          git archive --format=zip -o "out/pocket-scribe-desktop-$VERSION.zip" HEAD -- . ':(exclude)pocket-scribe'
+          (cd out && sha256sum *.zip > SHA256SUMS.txt)
+          echo "Pocket Scribe Desktop $VERSION. See CHANGELOG.md for what's new." > notes.md
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Pocket Scribe Desktop $VERSION" --notes-file notes.md

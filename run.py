@@ -8,7 +8,7 @@ import webbrowser
 import uvicorn
 
 HOST = os.environ.get("KTSCRIBE_HOST", "127.0.0.1")
-PORT = int(os.environ.get("KTSCRIBE_PORT", "8765"))
+PORT = int(os.environ.get("KTSCRIBE_PORT", "8766"))
 
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

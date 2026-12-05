@@ -10,7 +10,7 @@ import sys
 import time
 import webbrowser
 
-PORT = int(os.environ.get("KTSCRIBE_PORT", "8765"))
+PORT = int(os.environ.get("KTSCRIBE_PORT", "8766"))
 URL = f"http://127.0.0.1:{PORT}"
 
 
