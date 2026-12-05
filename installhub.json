@@ -14,7 +14,9 @@
       "firstInstall": { "run": "Setup Pocket Scribe Desktop.bat", "admin": false, "interactive": true, "timeoutSec": 3600 },
       "update": { "run": "\"Setup Pocket Scribe Desktop.bat\" hub", "admin": false, "interactive": false, "timeoutSec": 3600 },
       "start": { "exe": ".venv\\Scripts\\python.exe", "args": "run.py --no-browser", "hidden": true, "onlyIfWasRunning": true },
-      "health": { "url": "http://127.0.0.1:8765/api/health", "onlyIfStarted": true }
+      "health": { "url": "http://127.0.0.1:8766/api/health", "onlyIfStarted": true },
+      "open": { "url": "http://127.0.0.1:8766/" },
+      "ports": [8766]
     }
   ]
 }
