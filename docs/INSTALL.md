@@ -83,7 +83,7 @@ If Windows SmartScreen warns about the launcher the first time, choose **More in
 
 ## 3. First run and Settings
 
-1. Open **Pocket Scribe Desktop** from the Desktop icon. It starts in the background and opens `http://127.0.0.1:8765` in your browser.
+1. Open **Pocket Scribe Desktop** from the Desktop icon. It starts in the background and opens `http://127.0.0.1:8766` in your browser.
 2. The pill at the top right shows the state. **MODELS READY** means you're set.
 
    | Pill | Meaning | Fix |

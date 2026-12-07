@@ -40,10 +40,10 @@ The install guide is docs/INSTALL.md in that repository. Follow these steps in o
    - setup_status.txt ends with DONE.
    - "Pocket Scribe Desktop.exe" exists in the folder.
    - The "Pocket Scribe Desktop" shortcut exists on the Desktop and in the Start menu.
-   - Start the app from the shortcut, wait 20 seconds, then open http://127.0.0.1:8765/api/health.
+   - Start the app from the shortcut, wait 20 seconds, then open http://127.0.0.1:8766/api/health.
      Report "ffmpeg", "ollama" (model server reachable), "provider" and the model names it lists.
 
-5. First run. Open http://127.0.0.1:8765 and walk me through:
+5. First run. Open http://127.0.0.1:8766 and walk me through:
    - Settings (gear) > AI models: pick Ollama or vLLM, check the address, click "Test & load models",
      and confirm Writer, Assistant and Vision each have a model.
    - Settings > Phone & Google Drive: if the Pocket Scribe folder exists, confirm the app found it.

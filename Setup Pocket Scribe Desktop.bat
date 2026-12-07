@@ -5,6 +5,12 @@ title Pocket Scribe Desktop - setup
 cd /d "%~dp0"
 set "ROOT=%~dp0"
 set "STATUS=%ROOT%setup_status.txt"
+rem "Setup Pocket Scribe Desktop.bat" hub: Install Hub runs this after copying a new version here. Same steps, but it
+rem never pauses or waits at the end, so a failure is reported straight back.
+set "HUB="
+if /i "%~1"=="hub" set "HUB=1"
+set "PAUSE=pause"
+if defined HUB set "PAUSE=rem"
 echo STARTED %DATE% %TIME%> "%STATUS%"
 
 echo.
@@ -26,7 +32,7 @@ if defined PY goto havepy
 echo FAILED no-python>> "%STATUS%"
 echo.
 echo   Could not find or install Python. Install Python 3.12 from python.org, then run this file again.
-pause
+%PAUSE%
 exit /b 1
 
 :havepy
@@ -59,14 +65,14 @@ echo DONE>> "%STATUS%"
 echo.
 echo   Done!  Use the "Pocket Scribe Desktop" icon on your Desktop.
 echo   (This window closes in 8 seconds.)
-timeout /t 8 >nul
+if not defined HUB timeout /t 8 >nul
 exit /b 0
 
 :fail
 echo FAILED see-console>> "%STATUS%"
 echo.
 echo   Setup failed - scroll up for the error. You can run this file again safely.
-pause
+%PAUSE%
 exit /b 1
 
 :trypy

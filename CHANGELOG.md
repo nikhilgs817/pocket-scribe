@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased · Desktop
+
+- **New port: 8766.** Pocket Scribe Desktop now runs on http://127.0.0.1:8766, because Plate & Pulse also used 8765 and the two couldn't run at the same time. Set `KTSCRIBE_PORT` to use another.
+- **Install Hub.** A `vX.Y.Z` tag publishes the desktop zip, and `installhub.json` tells Install Hub how to install, update, start, stop and open it.
+
 ## 2026-11-26 · Desktop 2.0 and phone 0.6.0
 
 ### Pocket Scribe Desktop
