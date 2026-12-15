@@ -10,7 +10,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, exporters, llm, media, outputs, phone_inbox, pipeline, prompts, store
+from . import config, exporters, llm, media, outputs, phone_inbox, pipeline, prompts, store, webcam
 
 STATIC = config.ROOT / "static"
 VIDEO_EXT = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".ts",
@@ -244,6 +244,48 @@ def _phone_watcher():
             pass
         time.sleep(max(15, int(config.load().get("phone_poll_seconds") or 60)))
 
+
+
+# ----------------------------------------------------------------------------- webcam recording
+
+@app.exception_handler(webcam.RecordingError)
+def _webcam_err(_, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+
+@app.post("/api/webcam/start")
+def webcam_start(body: dict = Body(default={})):
+    """Open a recording made with this PC's webcam/mic. The page then sends it in pieces."""
+    return webcam.start(str(body.get("title") or ""), _options(body.get("options")),
+                        "audio" if body.get("kind") == "audio" else "video")
+
+
+@app.post("/api/webcam/{rid}/chunk")
+async def webcam_chunk(rid: str, request: Request, seq: int):
+    size = request.headers.get("content-length")
+    if size and size.isdigit() and int(size) > webcam.MAX_CHUNK:
+        raise HTTPException(413, "That piece of the recording is too large")
+    data = await request.body()
+    info = webcam.append(rid, seq, data)
+    return {"next_seq": info["next_seq"], "bytes": info["bytes"]}
+
+
+@app.post("/api/webcam/{rid}/finish")
+def webcam_finish(rid: str):
+    meta = webcam.finish(rid)
+    pipeline.enqueue("process", meta["id"])
+    return store.get(meta["id"])
+
+
+@app.delete("/api/webcam/{rid}")
+def webcam_discard(rid: str):
+    webcam.discard(rid)
+    return {"ok": True}
+
+
+@app.get("/api/webcam/leftovers")
+def webcam_leftovers():
+    return webcam.leftovers()
 
 
 @app.get("/api/sessions")

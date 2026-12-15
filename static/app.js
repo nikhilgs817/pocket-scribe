@@ -243,7 +243,7 @@ function renderActionBar(ready, yours, working) {
     $("#actionText").textContent = `${ready} session${ready > 1 ? "s are" : " is"} ready. Open one for the KT document, the invite or the Claude bundle.`;
     btn.textContent = "Open latest"; btn.onclick = () => openSession(latest.id);
   } else {
-    $("#actionText").textContent = "Add a recording, or record on your phone.";
+    $("#actionText").textContent = "Add a recording, record here, or record on your phone.";
     btn.hidden = true;
   }
 }
@@ -1206,13 +1206,240 @@ $("#quitBtn").onclick = async () => {
   document.body.innerHTML = `<div class="quit-msg"><b>Pocket Scribe has stopped.</b><span>Open it again from the desktop shortcut.</span></div>`;
 };
 
+// ------------------------------------------------------------------ record with this PC's webcam
+// The browser records; every 2 s a piece goes to the server, which appends it to a file in data/webcam.
+// So a long meeting never piles up in memory, and closing the page keeps what was recorded.
+const REC = {
+  state: "idle", stream: null, rec: null, id: null, seq: 0, queue: [], pumping: null, failures: 0,
+  started: 0, sent: 0, timer: 0, ctx: null, raf: 0, kind: "video", discarding: false,
+};
+const recLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch { return ""; } };
+function recMime(kind) {
+  const list = kind === "audio" ? ["audio/webm;codecs=opus", "audio/webm"]
+    : ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  return list.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+}
+function recMsg(text) { $("#recMsg").hidden = !text; $("#recMsg").textContent = text || ""; }
+function recChip(label, cls = "") { $("#recChip").className = "chip " + cls; $("#recChip span").textContent = label; }
+function recButtons() {
+  const s = REC.state, live = s === "recording", busy = s === "saving" || s === "starting";
+  $("#recStart").hidden = live || busy; $("#recStop").hidden = !live && s !== "saving";
+  $("#recStop").disabled = s === "saving"; $("#recStop").textContent = s === "saving" ? "Saving…" : "Stop and process";
+  $("#recDiscard").hidden = !live; $("#recClose").hidden = live || s === "saving";
+  $("#recStart").disabled = !REC.stream || busy;
+  for (const el of ["#recCam", "#recMic", "#recTitle"]) $(el).disabled = live || busy;
+  $("#recTime").hidden = !live && s !== "saving";
+  recChip({ recording: "● REC", saving: "SAVING", starting: "STARTING" }[s] || (REC.stream ? "READY" : "OFF"),
+    { recording: "bad", saving: "info", starting: "info" }[s] || (REC.stream ? "ok" : ""));
+}
+function recStopStream() {
+  cancelAnimationFrame(REC.raf); REC.raf = 0;
+  if (REC.ctx) { REC.ctx.close().catch(() => {}); REC.ctx = null; }
+  if (REC.stream) REC.stream.getTracks().forEach((t) => t.stop());
+  REC.stream = null; $("#recVideo").srcObject = null; $("#recLevel").style.width = "0";
+}
+function recMeter(stream) {
+  if (!stream.getAudioTracks().length || !window.AudioContext) return;
+  REC.ctx = new AudioContext();
+  const an = REC.ctx.createAnalyser(); an.fftSize = 512;
+  REC.ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  const tick = () => {
+    an.getFloatTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += v * v;
+    $("#recLevel").style.width = Math.min(100, Math.sqrt(sum / buf.length) * 400).toFixed(0) + "%";
+    REC.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+async function recDevices() {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  const fill = (sel, kind, none) => {
+    const cur = sel.value || recLS("ps-" + kind);
+    const rows = all.filter((d) => d.kind === kind);
+    sel.innerHTML = rows.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || (kind === "videoinput" ? "Camera " : "Microphone ") + (i + 1))}</option>`).join("") +
+      (none ? `<option value="none">${none}</option>` : "");
+    if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  };
+  fill($("#recCam"), "videoinput", "No camera, sound only");
+  fill($("#recMic"), "audioinput");
+}
+const REC_ERRORS = {
+  NotAllowedError: "Camera or microphone access is blocked. Allow it with the camera icon in the browser's address bar. In Windows, also check Settings › Privacy & security › Camera and Microphone, and turn on “Let desktop apps access”.",
+  NotReadableError: "Windows won't hand over the camera or microphone. Another app (Teams, Zoom, the Camera app) may be using it. Close it and choose the device again.",
+  NotFoundError: "No camera or microphone was found. Plug one in and choose it again.",
+};
+async function recPreview() {
+  recStopStream(); recButtons();
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    recMsg(`This browser can't record here. Open Pocket Scribe at http://127.0.0.1:${location.port || 8766} on this PC in Edge or Chrome.`);
+    return;
+  }
+  const cam = $("#recCam").value || recLS("ps-videoinput"), mic = $("#recMic").value || recLS("ps-audioinput");
+  const wantVideo = cam !== "none";
+  const audio = { echoCancellation: true, noiseSuppression: true, ...(mic ? { deviceId: { exact: mic } } : {}) };
+  const video = { width: { ideal: 1280 }, height: { ideal: 720 }, ...(cam && cam !== "none" ? { deviceId: { exact: cam } } : {}) };
+  recMsg("Starting the camera…");
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio, video: wantVideo ? video : false });
+  } catch (e) {
+    if (e.name === "OverconstrainedError" || (e.name === "NotFoundError" && (cam || mic))) {
+      // a saved device is gone: forget it and use the defaults
+      recLS("ps-videoinput", ""); recLS("ps-audioinput", ""); $("#recCam").value = ""; $("#recMic").value = "";
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: wantVideo }); } catch (e2) { e = e2; }
+    }
+    if (!stream && wantVideo && e.name === "NotFoundError") {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); toast("No camera found. Recording sound only."); } catch {}
+    }
+    if (!stream) { recMsg(REC_ERRORS[e.name] || "Couldn't start the camera or microphone: " + e.message); await recDevices().catch(() => {}); recButtons(); return; }
+  }
+  if (!$("#recDialog").open) { stream.getTracks().forEach((t) => t.stop()); return; }
+  REC.stream = stream;
+  REC.kind = stream.getVideoTracks().length ? "video" : "audio";
+  await recDevices();
+  if (!stream.getVideoTracks().length) $("#recCam").value = "none";
+  $(".rec-view").classList.toggle("audio", REC.kind === "audio");
+  $("#recVideo").srcObject = stream;
+  recMsg(REC.kind === "audio" ? "Sound only. The level bar below shows the microphone is working." : "");
+  recMeter(stream);
+  stream.getTracks().forEach((t) => (t.onended = () => {
+    if (REC.state === "recording") { toast("The camera or microphone stopped. Saving what was recorded.", "err"); recStop(); }
+  }));
+  recButtons();
+}
+function recTick() {
+  const sec = (Date.now() - REC.started) / 1000;
+  $("#recTime").textContent = ts(sec);
+  const waiting = REC.queue.length;
+  $("#recInfo").textContent = `${kb(REC.sent)} saved` + (waiting > 2 ? ` · ${waiting} pieces waiting` : "") +
+    (REC.failures >= 3 ? " · can't reach Pocket Scribe, still trying" : "");
+}
+async function recSend(item) {
+  const r = await fetch(`/api/webcam/${REC.id}/chunk?seq=${item.seq}`, { method: "POST", body: item.blob,
+    headers: { "Content-Type": "application/octet-stream" } });
+  if (!r.ok) { let d = r.statusText; try { d = (await r.json()).detail || d; } catch {} const err = new Error(d); err.status = r.status; throw err; }
+  return r.json();
+}
+function recPump() {
+  if (REC.pumping) return REC.pumping;
+  REC.pumping = (async () => {
+    while (REC.queue.length && !REC.discarding) {
+      try {
+        const out = await recSend(REC.queue[0]);
+        REC.queue.shift(); REC.sent = out.bytes; REC.failures = 0;
+      } catch (e) {
+        if (e.status && e.status < 500 && e.status !== 408 && e.status !== 429) { REC.queue = []; throw e; }
+        REC.failures++;
+        await new Promise((r) => setTimeout(r, Math.min(5000, 500 * REC.failures)));
+      }
+    }
+  })().finally(() => { REC.pumping = null; });
+  return REC.pumping;
+}
+async function recStart() {
+  if (!REC.stream || REC.state !== "idle") return;
+  const kind = REC.kind, mimeType = recMime(kind);
+  if (!mimeType) { toast("This browser can't record WebM. Use Edge or Chrome.", "err"); return; }
+  REC.state = "starting"; recButtons();
+  try {
+    const title = $("#recTitle").value.trim();
+    const r = await api("/api/webcam/start", { method: "POST", body: { title, kind, options: nextOptions() } });
+    Object.assign(REC, { id: r.id, seq: 0, queue: [], sent: 0, failures: 0, discarding: false });
+    const rec = new MediaRecorder(REC.stream, { mimeType, audioBitsPerSecond: 128000, ...(kind === "video" ? { videoBitsPerSecond: 1500000 } : {}) });
+    rec.ondataavailable = (e) => {
+      if (!e.data?.size || REC.discarding) return;
+      REC.queue.push({ seq: REC.seq++, blob: e.data });
+      recPump().catch((err) => { toast("Recording stopped: " + err.message, "err"); if (REC.state === "recording") recStop(); });
+    };
+    rec.onerror = (e) => { toast("Recording stopped: " + (e.error?.message || "the browser reported an error"), "err"); if (REC.state === "recording") recStop(); };
+    REC.rec = rec;
+    rec.start(2000);
+    REC.started = Date.now(); REC.state = "recording";
+    recLS("ps-videoinput", $("#recCam").value); recLS("ps-audioinput", $("#recMic").value);
+    REC.timer = setInterval(recTick, 500); recTick();
+  } catch (e) {
+    REC.state = "idle"; toast(e.message, "err");
+  }
+  recButtons();
+}
+function recStopped() {
+  return new Promise((resolve) => {
+    const rec = REC.rec;
+    if (!rec || rec.state === "inactive") return resolve();
+    rec.addEventListener("stop", () => setTimeout(resolve, 0), { once: true });  // last piece arrives first
+    rec.stop();
+  });
+}
+async function recStop() {
+  if (REC.state !== "recording") return;
+  REC.state = "saving"; recButtons();
+  try {
+    await recStopped();
+    while (REC.queue.length || REC.pumping) await recPump();
+    const m = await api(`/api/webcam/${REC.id}/finish`, { method: "POST" });
+    clearInterval(REC.timer);
+    REC.state = "idle"; REC.id = null; REC.rec = null;
+    $("#recTitle").value = "";
+    $("#recDialog").close();
+    await started(m);
+  } catch (e) {
+    clearInterval(REC.timer);
+    REC.state = "idle"; REC.rec = null;
+    toast("Couldn't save the recording: " + e.message + ". It's kept on this PC; open Record here to try again.", "err");
+    REC.id = null; recButtons(); recLeftovers();
+  }
+}
+async function recDiscard() {
+  if (REC.state !== "recording" || !confirm("Throw away this recording? It can't be brought back.")) return;
+  REC.discarding = true;
+  await recStopped();
+  clearInterval(REC.timer);
+  await api(`/api/webcam/${REC.id}`, { method: "DELETE" }).catch(() => {});
+  Object.assign(REC, { state: "idle", id: null, rec: null, queue: [] });
+  $("#recInfo").textContent = ""; recButtons(); toast("Recording thrown away");
+}
+async function recLeftovers() {
+  const rows = await api("/api/webcam/leftovers").catch(() => []);
+  const box = $("#recLeft");
+  box.hidden = !rows.length;
+  box.innerHTML = rows.map((r) => `<div class="row"><span class="spacer">Unfinished recording from ${esc(when(r.started))}${r.title ? " · " + esc(r.title) : ""} · ${kb(r.bytes)}</span>
+    <button class="btn sm primary" data-left-go="${r.id}">Process it</button><button class="btn sm" data-left-del="${r.id}">Delete</button></div>`).join("");
+  return rows;
+}
+$("#recLeft").addEventListener("click", async (e) => {
+  const go = e.target.closest("[data-left-go]"), del = e.target.closest("[data-left-del]");
+  try {
+    if (go) { go.disabled = true; const m = await api(`/api/webcam/${go.dataset.leftGo}/finish`, { method: "POST" }); await started(m); }
+    if (del && confirm("Delete this unfinished recording? It can't be brought back.")) { await api(`/api/webcam/${del.dataset.leftDel}`, { method: "DELETE" }); toast("Deleted"); }
+  } catch (err) { toast(err.message, "err"); }
+  recLeftovers();
+});
+$("#recordBtn").onclick = () => {
+  $("#recTitle").value = S.nextOptions.title || $("#recTitle").value;
+  $("#recInfo").textContent = "";
+  $("#recDialog").showModal();
+  recLeftovers();
+  recPreview();
+};
+$("#recCam").onchange = $("#recMic").onchange = () => recPreview();
+$("#recStart").onclick = recStart;
+$("#recStop").onclick = recStop;
+$("#recDiscard").onclick = recDiscard;
+$("#recClose").onclick = () => $("#recDialog").close();
+$("#recDialog").addEventListener("cancel", (e) => { if (REC.state !== "idle") e.preventDefault(); });
+$("#recDialog").addEventListener("close", () => {
+  if (REC.state === "idle") recStopStream(); else $("#recDialog").showModal();  // never hide a live recording
+});
+window.addEventListener("beforeunload", (e) => { if (REC.state === "recording" || REC.state === "saving") { e.preventDefault(); e.returnValue = ""; } });
+
 // ------------------------------------------------------------------ info
 function renderInfo() {
   const h = S.health || {};
   $("#infoBody").innerHTML = `
   <div class="card set"><h3><i class="dot"></i>How it works</h3>
     <div class="how3">
-      <div><b>1 · Record on the phone</b>Open Pocket Scribe on the phone, point it at the screen, and tap Record. It keeps recording with the screen off.</div>
+      <div><b>1 · Record on the phone</b>Open Pocket Scribe on the phone, point it at the screen, and tap Record. It keeps recording with the screen off. Or click “Record here” to use this PC's webcam and microphone.</div>
       <div><b>2 · It syncs through Google Drive</b>When you stop, the phone uploads the recording to My Drive › Pocket Scribe. Google Drive for desktop brings it to this PC.</div>
       <div><b>3 · This PC does the rest</b>Speech to text, screenshots of every screen change, a summary, the KT document, a meeting invite and a bundle for Claude.</div>
     </div></div>
@@ -1249,6 +1476,7 @@ $("#infoBtn").onclick = async () => { await checkHealth(); renderInfo(); openShe
   await checkHealth();
   await Promise.all([loadSessions(), loadPhone()]);
   healthAt = phoneAt = Date.now();
+  api("/api/webcam/leftovers").then((rows) => rows.length && toast("A recording made on this PC wasn't finished. Open Record here to process or delete it.")).catch(() => {});
   const id = location.hash.slice(1);
   if (id && S.sessions.some((m) => m.id === id)) openSession(id);
   poll();

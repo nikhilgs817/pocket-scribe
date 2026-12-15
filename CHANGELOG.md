@@ -2,6 +2,7 @@
 
 ## Unreleased · Desktop
 
+- **Record here.** Record straight from this PC's webcam and microphone, with a camera and microphone picker, a live preview, a level bar and a sound-only choice. The recording is saved every two seconds while it runs, so a closed window keeps what was recorded and offers **Process it** next time. When you stop, it's processed like a phone recording.
 - **New port: 8766.** Pocket Scribe Desktop now runs on http://127.0.0.1:8766, because Plate & Pulse also used 8765 and the two couldn't run at the same time. Set `KTSCRIBE_PORT` to use another.
 - **Install Hub.** A `vX.Y.Z` tag publishes the desktop zip, and `installhub.json` tells Install Hub how to install, update, start, stop and open it.
 

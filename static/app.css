@@ -433,3 +433,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .set .how3 { margin: 4px 0 0; max-width: none; }
 .set .how3 { justify-content: flex-start; } .set .how3 div { flex: 1; min-width: 200px; width: auto; }
 .menu div.mi { padding: 4px 10px 6px; }
+
+/* ------------------------------------------------------------------ record with this PC */
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 7px; vertical-align: 1px; }
+.rec-dialog { width: min(640px, 94vw); }
+.rec-view { position: relative; margin-top: 10px; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; box-shadow: var(--inset); }
+.rec-view video { width: 100%; height: 100%; object-fit: contain; display: block; transform: scaleX(-1); }
+.rec-view.audio video { visibility: hidden; }
+.rec-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; background: var(--sunk); color: var(--muted); font-size: 13.5px; }
+.rec-time { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
+.rec-time::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ff4d40; animation: blink 1.2s infinite; }
+.rec-meter { height: 6px; margin: 10px 2px 2px; border-radius: 999px; background: var(--sunk); box-shadow: var(--inset); overflow: hidden; }
+.rec-meter div { height: 100%; width: 0; background: var(--pass); border-radius: inherit; transition: width .08s linear; }
+.rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rec-grid label { display: flex; flex-direction: column; min-width: 0; }
+.rec-left { margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: var(--warn-soft); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.rec-left .row { display: flex; align-items: center; gap: 8px; }
+.rec-info { align-self: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .rec-grid { grid-template-columns: 1fr; } }
