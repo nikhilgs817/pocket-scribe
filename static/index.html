@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket Scribe</title>
 <link rel="icon" href="/static/icon.svg">
-<link rel="stylesheet" href="/static/app.css?v=3">
+<link rel="stylesheet" href="/static/app.css?v=4">
 <script>
   // apply the saved theme before first paint so the page never flashes
   try {
@@ -49,6 +49,7 @@
     </div>
     <div class="input-actions">
       <button class="btn primary" id="browseBtn">Add recording</button>
+      <button class="btn" id="recordBtn" title="Record with this PC's webcam and microphone"><i class="rec-dot"></i>Record here</button>
       <button class="btn" id="optionsBtn">Options</button>
     </div>
     <input type="file" id="fileInput" accept="video/*,audio/*,.mkv" hidden>
@@ -84,7 +85,7 @@
 
   <!-- ================= action bar ================= -->
   <footer class="card actionbar" id="actionbar">
-    <span id="actionText">Add a recording, or record on your phone.</span>
+    <span id="actionText">Add a recording, record here, or record on your phone.</span>
     <span class="spacer"></span>
     <button class="btn primary" id="actionBtn" hidden></button>
   </footer>
@@ -365,6 +366,31 @@
   <div class="dialog-f"><span class="spacer"></span><button class="btn primary" data-close>Done</button></div>
 </dialog>
 
+<!-- ================= record with this PC's webcam ================= -->
+<dialog class="card dialog rec-dialog" id="recDialog" aria-labelledby="recHead">
+  <h3 id="recHead"><i class="dot"></i>Record with this PC<span class="spacer"></span><span class="chip" id="recChip"><i></i><span>READY</span></span></h3>
+  <p class="help">Records the webcam and microphone on this PC. When you stop, it becomes a session like a phone recording: transcript, screenshots, KT document and invite.</p>
+  <div class="rec-view">
+    <video id="recVideo" muted playsinline autoplay></video>
+    <div class="rec-msg" id="recMsg" hidden></div>
+    <span class="rec-time" id="recTime" hidden>00:00</span>
+  </div>
+  <div class="rec-meter" title="Microphone level"><div id="recLevel"></div></div>
+  <div class="rec-grid">
+    <label><span class="step">Camera</span><select id="recCam"></select></label>
+    <label><span class="step">Microphone</span><select id="recMic"></select></label>
+  </div>
+  <div class="step">Title</div><input id="recTitle" placeholder="Leave blank and the AI names it">
+  <div class="rec-left" id="recLeft" hidden></div>
+  <div class="dialog-f">
+    <span class="muted small rec-info" id="recInfo"></span><span class="spacer"></span>
+    <button class="btn" id="recClose">Close</button>
+    <button class="btn" id="recDiscard" hidden>Discard</button>
+    <button class="btn primary" id="recStart">Start recording</button>
+    <button class="btn primary" id="recStop" hidden>Stop and process</button>
+  </div>
+</dialog>
+
 <dialog class="card dialog wide" id="pickDialog">
   <h3><i class="dot"></i>Insert a screenshot</h3>
   <div class="frame-grid picker" id="pickGrid"></div>
@@ -376,6 +402,6 @@
 <div class="toasts" id="toasts"></div>
 
 <script src="/static/vendor/marked.min.js"></script>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

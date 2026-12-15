@@ -60,9 +60,22 @@ Recordings are saved in parts every two minutes, so a crash loses little. The ph
 | **i** | How it works, what each output is, the step legend, privacy, shortcuts and this PC's setup |
 | **Gear** | Settings |
 | **Drop a recording here** | Drop a file, click **Add recording**, or paste a path and press Enter. A pasted path is used in place, so large files aren't copied |
+| **Record here** | Records this PC's webcam and microphone. See [Record on this PC](#record-on-this-pc) |
 | **Options** | Title, language, screenshot amount and words to know for the next recording you add |
 | **Phone strip** | **WATCHING** when the Drive folder is found and **Auto** is on, **MANUAL** when Auto is off, **NO DRIVE** when the folder isn't found. **Check now** looks straight away |
 | **Session cards** | One per recording, newest first, with the six-step rail and a status badge |
+
+## Record on this PC
+
+When the phone isn't handy, record straight from the PC's webcam and microphone.
+
+1. Click **Record here**. The first time, the browser asks to use the camera and microphone: click **Allow**.
+2. Pick the **Camera** and **Microphone**. The preview shows the camera, and the green bar moves when the microphone hears you. Pick **No camera, sound only** for a sound-only recording.
+3. Type a **Title**, or leave it blank and the AI names it. **Options** (language, screenshots, words to know) apply here too.
+4. Click **Start recording**. The badge shows **● REC** and the timer runs.
+5. Click **Stop and process**. The recording becomes a session and goes through the same steps as a phone recording. **Discard** throws it away.
+
+The recording is saved to the PC every two seconds while it runs, so closing the window by mistake keeps what was recorded. Next time you open **Record here**, it's listed as an unfinished recording with **Process it** and **Delete**. It's saved as WebM in `data\webcam\` until you stop, then moved into the session.
 
 ### The steps on each card
 
@@ -215,6 +228,9 @@ Changes save as you make them; a small **Saved** note confirms it.
 | Too many or too few screenshots | Screenshots tab, pick **Fewer** or **More**, then **Find again** |
 | The KT document takes a while to start | Large models load first; the status line shows it's thinking |
 | Video doesn't play | The transcript and outputs still work. MP4 (H.264) plays everywhere |
+| **Record here** says access is blocked | Click the camera icon in the browser's address bar and allow the camera and microphone. In Windows, open **Settings › Privacy & security › Camera** (and **Microphone**) and turn on **Let desktop apps access** |
+| **Record here** says Windows won't hand over the camera | Another app is using it. Close Teams, Zoom or the Camera app and pick the camera again |
+| **Record here** says this browser can't record | Open Pocket Scribe at `http://127.0.0.1:8766` on this PC in Edge or Chrome. Browsers only allow the camera on this PC's own address |
 | The app won't open | Run `start.bat` to see errors, and check `data\server.log` |
 | Start over | Quit the app and delete the `data` folder |
 

@@ -35,6 +35,7 @@ You sit in a call where someone shares their screen and walks you through a job,
 ## Highlights
 
 - **One clean page.** Every session is a card with a six-step rail: Audio, Transcript, Screenshots, Summary, KT document, Invite. Light and dark mode, soft animations, an **i** button that explains everything and a full **Settings** page.
+- **Or record on the PC.** **Record here** records the webcam and microphone in the app, saving as it goes, and processes it like a phone recording.
 - **Hands-free from the phone.** Name the recording on the phone, and the PC starts processing as soon as Drive syncs it. Finished outputs are copied back to **Pocket Scribe › Outputs** in Drive so you can open them anywhere.
 - **Screenshots that matter.** A frame is kept each time the shared screen changes, then described by a vision model. Webcam-only frames are hidden.
 - **A KT document you can edit.** Written step by step from the transcript and screenshots, with `[mm:ss]` links back to the video. Export Word, PDF or Markdown.
