@@ -12,7 +12,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, ccmcp, config, exporters, hub, llm, media, outputs, phone_inbox, pipeline, prompts, secret_store, store, webcam
+from . import __version__, ccmcp, config, demo, exporters, hub, llm, media, outputs, phone_inbox, pipeline, prompts, secret_store, store, webcam
 
 STATIC = config.ROOT / "static"
 VIDEO_EXT = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".ts",
@@ -36,6 +36,8 @@ async def _only_this_page(request: Request, call_next):
 @app.on_event("startup")
 def _startup():
     config.ensure_dirs()
+    if config.DEMO:
+        demo.seed()
     config.migrate()
     for sid in store.recover_interrupted():
         pipeline.enqueue("process", sid)
@@ -324,9 +326,7 @@ async def webcam_chunk(rid: str, request: Request, seq: int):
 
 @app.post("/api/webcam/{rid}/finish")
 def webcam_finish(rid: str):
-    meta = webcam.finish(rid)
-    pipeline.enqueue("process", meta["id"])
-    return store.get(meta["id"])
+    return _wait(webcam.finish(rid)["id"], "Recorded just now", keep=True)
 
 
 @app.delete("/api/webcam/{rid}")
@@ -340,15 +340,18 @@ def webcam_leftovers():
     return webcam.leftovers()
 
 
-def _wait(sid: str, why: str = "Added just now") -> dict:
-    """A recording added here waits for the person to check it and press Process."""
+def _wait(sid: str, why: str = "Added just now", keep: bool = False) -> dict:
+    """A recording added here waits for the person to check it and press Process.
+    keep: made here, so there is no other copy. Never thrown away, whatever is wrong with it."""
     m = store.get(sid)
     try:
         info = media.probe(m["video_path"])
     except Exception as e:
+        if keep:
+            return store.update(sid, status="waiting", why=why)
         store.delete(sid)
         raise HTTPException(400, f"This file can't be read as a recording. {e}") from None
-    if not info["has_audio"]:
+    if not info["has_audio"] and not keep:
         store.delete(sid)
         raise HTTPException(400, "This file has no sound, so there is nothing to write down.")
     return store.update(sid, status="waiting", why=why, duration=info["duration"], has_video=info["has_video"])
@@ -358,6 +361,7 @@ def _row(m: dict) -> dict:
     p = Path(m.get("video_path") or "")
     m["bytes"] = p.stat().st_size if p.is_file() else 0
     m["busy"], m["own_media"] = store.busy(m), store.own_media(m)
+    m["step"], m["part"] = pipeline.step(m)
     m["origin"] = "phone" if m.get("phone_recording_id") else "pc"
     return m
 
@@ -466,6 +470,9 @@ async def upload(request: Request, filename: str, title: str = "", options: str 
 @app.get("/api/sessions/{sid}")
 def session(sid: str):
     m = _row(_meta(sid))
+    wav = store.sdir(sid) / "audio.wav"
+    if not m.get("peaks") and wav.is_file() and not m["busy"]:       # recorded before the page drew real waves
+        m["peaks"] = store.update(sid, peaks=media.peaks(wav))["peaks"]
     m["worker"] = pipeline.current()
     return m
 
@@ -515,6 +522,8 @@ def cancel(sid: str):
     pipeline.cancel(sid)
     if m["status"] == "queued":         # not started yet, so the worker has nothing to stop
         store.update(sid, status="cancelled", message="Cancelled")
+    elif m.get("outputs") and pipeline.current()["sid"] != sid:
+        store.update(sid, outputs=None)
     return {"ok": True}
 
 
@@ -543,6 +552,10 @@ def resume(sid: str, body: dict = Body(default={})):
         opts = dict(m.get("options") or {})
         opts.update(_options(body["options"]))
         store.update(sid, options=opts)
+    if redo == "audio":                    # start over: the title stays, the texts are written again
+        blank = {"state": "none", "error": None}
+        store.update(sid, title_auto=False, runbook=blank, invite=blank, drive=blank)
+        store.write_text(sid, "runbook.prev.md", store.read_text(sid, "runbook.md"))
     store.update(sid, status="queued", message="Queued", error=None, cut=0)
     pipeline.enqueue("process", sid)
     return store.get(sid)

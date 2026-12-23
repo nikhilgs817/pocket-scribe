@@ -17,7 +17,7 @@ import re
 import urllib.error
 import urllib.request
 
-from . import ccmcp, secret_store
+from . import ccmcp, config, demo, secret_store
 
 PROVIDERS = {
     "none": "No AI",
@@ -109,6 +109,8 @@ def _req(url: str, path: str, body: dict | None = None, timeout=30, key: str = "
 
 def list_models(s: dict) -> list[dict]:
     p = provider(s)
+    if config.DEMO:
+        return [{"name": "demo", "size_gb": 0, "capabilities": ["completion", "vision"]}]
     if p == "none":
         return []
     if p in ("chatgpt", "gemini", "bridge"):
@@ -234,6 +236,9 @@ def ctx_for(prompt_tokens: int, out_tokens: int, cap: int) -> int:
 def chat(s: dict, model: str, messages: list[dict], *, role="assistant", effort="medium",
          num_ctx=16384, max_tokens=4096, temperature=0.3, fmt=None, stream=True):
     """Yields ('thinking'|'content', text) tuples. Non-streaming callers can use chat_text()."""
+    if config.DEMO:
+        yield from demo.chat(messages)
+        return
     if provider(s) == "none":
         raise LLMError("No AI is chosen. Pick one in Settings > AI.")
     if not model:

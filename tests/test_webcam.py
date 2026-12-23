@@ -83,7 +83,8 @@ class WebcamTests(unittest.TestCase):
         r = self.client.post(f"/api/webcam/{rid}/finish")
         self.assertEqual(r.status_code, 200, r.text)
         meta = r.json()
-        self.enqueue.assert_called_once_with("process", meta["id"])
+        self.assertEqual(r.json()["status"], "waiting")   # the person checks it, then presses Process
+        self.enqueue.assert_not_called()
         self.assertEqual(meta["source"], "webcam")
         self.assertTrue(meta["title_auto"])
         self.assertTrue(meta["title"].startswith("Webcam recording"))

@@ -47,6 +47,18 @@ def probe(path: str) -> dict:
     return info
 
 
+def peaks(wav: Path, n: int = 150) -> list[int]:
+    """The loudness of n equal parts, 4 to 100, for the wave on the page. Reads the 16-bit mono file made for speech."""
+    import wave
+    with wave.open(str(wav), "rb") as w:
+        size, out = max(1, w.getnframes() // n), []
+        for _ in range(n):
+            part = np.frombuffer(w.readframes(size), dtype=np.int16).astype(np.float32)
+            out.append(float(np.sqrt(np.mean(part ** 2))) if part.size else 0.0)
+    top = float(np.percentile(out, 97)) or 1.0
+    return [int(min(100, max(4, (v / top) ** 0.7 * 100))) for v in out]
+
+
 def _progress_pipe(args, duration, on_progress, cancel=None):
     """Run ffmpeg with -progress pipe:1 and report 0..1 progress."""
     p = subprocess.Popen([ffmpeg_exe(), *args, "-progress", "pipe:1", "-nostats"],
