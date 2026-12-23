@@ -41,8 +41,8 @@ class EngineTests(unittest.TestCase):
         self.srv = HTTPServer(("127.0.0.1", 0), FakeVLLM)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.addCleanup(self.srv.shutdown)
-        self.s = {"llm_provider": "openai", "openai_url": f"http://127.0.0.1:{self.srv.server_port}/v1",
-                  "openai_key_enc": secret_store.protect("sk-test")}
+        self.s = {"llm_provider": "openai", "openai_url": f"http://127.0.0.1:{self.srv.server_port}/v1"}
+        secret_store.set_key("local", "sk-test")
 
     def test_vllm_lists_models_and_streams_reasoning_and_text(self):
         names = [m["name"] for m in llm.list_models(self.s)]
@@ -102,7 +102,7 @@ class OutputTests(unittest.TestCase):
 
     def test_settings_never_expose_keys(self):
         saved = config.save({"anthropic_key": "sk-ant-secret"})
-        self.assertTrue(saved["anthropic_key_enc"])
+        self.assertNotIn("sk-ant-secret", config.SETTINGS_FILE.read_text())
         pub = config.public(saved)
         self.assertTrue(pub["anthropic_key_set"])
         self.assertNotIn("sk-ant-secret", json.dumps(pub))

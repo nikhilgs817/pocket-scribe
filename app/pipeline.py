@@ -36,7 +36,7 @@ def current():
 def _worker():
     while True:
         kind, sid, kw = _q.get()
-        if sid in _cancel:
+        if sid in _cancel or not store.get(sid):       # stopped, or moved to the trash while it waited
             _cancel.discard(sid)
             continue
         _current.update(sid=sid, kind=kind)
@@ -74,6 +74,7 @@ def process(sid: str):
     s = _settings_for(meta)
     store.update(sid, status="running", error=None, message="Starting", warnings=[])
     done_weight = 0.0
+    fresh = all(v == "pending" for v in meta["stages"].values())      # only a whole run says how long one takes
 
     def is_cancelled():
         return sid in _cancel
@@ -101,6 +102,10 @@ def process(sid: str):
         done_weight += w
 
     try:
+        if config.DEMO:
+            from . import demo
+            return demo.process(sid, is_cancelled)
+        began = time.time()
         # ---- audio
         def audio(prog):
             info = media.probe(meta["video_path"])
@@ -110,6 +115,7 @@ def process(sid: str):
                 raise RuntimeError("This file has no audio track.")
             media.extract_audio(meta["video_path"], store.sdir(sid) / "audio.wav", info["duration"],
                                 prog, is_cancelled)
+            store.update(sid, peaks=media.peaks(store.sdir(sid) / "audio.wav"))
         runner("audio", audio)
         meta = store.get(sid)
 
@@ -153,11 +159,14 @@ def process(sid: str):
         runner("captions", lambda prog: _safe(sid, "Screenshot descriptions",
                                               lambda: captions_stage(sid, s, prog=prog)))
 
-        # ---- summary (non-fatal)
-        runner("summary", lambda prog: _safe(sid, "Summary", lambda: summary_stage(sid, s, prog)))
+        # ---- summary: if the AI doesn't answer, stop here. The transcript is safe and nothing is done twice.
+        runner("summary", lambda prog: summary_stage(sid, s, prog))
 
-        store.update(sid, status="ready", stage=None, progress=1.0, message="Ready")
-        if any(s.get(k) for k in ("auto_kt_doc", "auto_invite", "drive_outputs")):
+        follow = any(s.get(k) for k in ("auto_kt_doc", "auto_invite", "drive_outputs"))
+        store.update(sid, status="ready", stage=None, progress=1.0, message="Ready", seen=False, cut=0,
+                     took=round(time.time() - began) if fresh else store.get(sid).get("took"),
+                     outputs="queued" if follow else None)
+        if follow:
             enqueue("outputs", sid)
     except InterruptedError:
         _cancel.discard(sid)
@@ -167,7 +176,7 @@ def process(sid: str):
     except Exception as e:
         traceback.print_exc()
         st = store.get(sid)["stages"]
-        store.update(sid, status="error", error=str(e), message="Failed",
+        store.update(sid, status="error", error=str(e), message="Failed", ai_away=isinstance(e, llm.Unreachable),
                      stages={k: "error" for k, v in st.items() if v == "running"})
 
 
@@ -205,7 +214,7 @@ def _jpeg_b64(path, max_w=1280):
 
 
 def captions_stage(sid, s, prog=lambda p: None, force=False):
-    if not s.get("describe_frames") and not force:
+    if llm.provider(s) == "none" or (not s.get("describe_frames") and not force):
         return "skipped"
     model = s.get("vision_model")
     if not model:
@@ -261,6 +270,8 @@ def _source_text(s, sid, model, role, reserve, prog=lambda p: None):
 
 
 def summary_stage(sid, s, prog):
+    if llm.provider(s) == "none":
+        return "skipped"
     model = s.get("assistant_model")
     if not model:
         raise RuntimeError("no assistant model selected in Settings")
@@ -286,6 +297,11 @@ def summary_stage(sid, s, prog):
 
 def runbook(sid: str, instructions: str = ""):
     meta = store.get(sid)
+    if config.DEMO:
+        time.sleep(3)
+        store.write_text(sid, "runbook.prev.md", store.read_text(sid, "runbook.md"))
+        store.update(sid, runbook={"state": "done", "updated": time.time()})
+        return
     s = _settings_for(meta)
     model = s.get("writer_model")
     store.update(sid, runbook={"state": "running", "error": None, "chars": 0, "phase": "Preparing"})
@@ -332,25 +348,62 @@ def runbook(sid: str, instructions: str = ""):
             raise RuntimeError("The model returned an empty document.")
         store.write_text(sid, "runbook.md", body + "\n")
         store.update(sid, runbook={"state": "done", "chars": len(body), "phase": "Done", "updated": time.time()})
+        n = body.count("\n## ")
+        _note("doc", sid, f", {n} section{'' if n == 1 else 's'}")
     except InterruptedError:
         _cancel.discard(sid)
         store.update(sid, runbook={"state": "cancelled", "phase": "Cancelled"})
     except Exception as e:
         traceback.print_exc()
-        store.update(sid, runbook={"state": "error", "error": str(e), "phase": "Failed"})
+        store.update(sid, ai_away=isinstance(e, llm.Unreachable), runbook={"state": "error", "error": str(e), "phase": "Failed"})
+        _note("doc", sid, f": {e}", ok=False)
 
 
 # --------------------------------------------------------------------------- follow-on outputs
 
+STEP = {"audio": 0, "transcript": 1, "frames": 2, "captions": 2, "summary": 3}
+
+
+def step(m: dict) -> tuple[int, float]:
+    """Where a recording is on the page's six steps, and how far into that step (0 to 1)."""
+    if m["status"] == "ready":
+        if (m.get("invite") or {}).get("state") == "running" or (m.get("drive") or {}).get("state") == "running":
+            return 5, .5
+        return 4, min(.95, (m.get("runbook") or {}).get("chars", 0) / 9000)
+    left, stages = m.get("progress") or 0, m["stages"]
+    now = m.get("stage") or next((s for s in store.STAGES if stages[s] not in ("done", "skipped")), "summary")
+    n = STEP[now]
+    before = sum(w for s, w in WEIGHTS.items() if STEP[s] < n)
+    width = sum(w for s, w in WEIGHTS.items() if STEP[s] == n)
+    return n, round(min(1, max(0, (left - before) / width)), 3)
+
+
+def _note(job: str, sid: str, text: str = "", ok: bool = True):
+    from . import hub
+    hub.note(job, (store.get(sid) or {}).get("title", "A recording") + text, ok)
+
+
 def invite(sid: str):
+    if config.DEMO:
+        summ = store.read_json(sid, "summary.json", {})
+        rows = summ.get("open_questions", []) + summ.get("action_items", []) or ["Questions"]
+        agenda = "\n".join(f"{i}. {r.split(' [')[0]}" for i, r in enumerate(rows, 1))
+        store.write_json(sid, "invite.json", {
+            "subject": "Follow-up: " + store.get(sid)["title"], "body": f"Hi all,\n\nLet's close what is still open.\n\n{agenda}",
+            "attendees": ["Everyone on the call"], "prepare": [], "duration_minutes": 30, "day": out_mod.next_day(), "time": "10:00"})
+        store.update(sid, invite={"state": "done", "updated": time.time()})
+        return
     s = _settings_for(store.get(sid))
     store.update(sid, invite={"state": "running", "error": None})
     try:
         out_mod.make_invite(sid, s, _source_text)
         store.update(sid, invite={"state": "done", "updated": time.time()})
+        _note("invite", sid)
     except Exception as e:
         traceback.print_exc()
-        store.update(sid, invite={"state": "error", "error": str(e)})
+        store.update(sid, invite={"state": "error", "error": str(e)},
+                     ai_away=isinstance(e, llm.Unreachable) or bool(store.get(sid).get("ai_away")))
+        _note("invite", sid, f": {e}", ok=False)
 
 
 def drive(sid: str):
@@ -360,23 +413,35 @@ def drive(sid: str):
         path = out_mod.copy_to_drive(sid, s)
         store.update(sid, drive={"state": "done" if path else "none", "path": path,
                                  "error": None if path else "Google Drive folder not found"})
+        if path:
+            _note("drive", sid)
     except Exception as e:
         traceback.print_exc()
         store.update(sid, drive={"state": "error", "error": str(e)})
+        _note("drive", sid, f": {e}", ok=False)
 
 
 def outputs(sid: str):
     """Run after processing: KT document, meeting invite, then copy everything to Drive."""
+    try:
+        _outputs(sid)
+    finally:
+        if store.get(sid):
+            store.update(sid, outputs=None, seen=False)
+
+
+def _outputs(sid: str):
     meta = store.get(sid)
     if not meta or meta.get("status") != "ready":
         return
     s = _settings_for(meta)
-    if s.get("auto_kt_doc") and (meta.get("runbook") or {}).get("state", "none") == "none":
+    ai = llm.provider(s) != "none"
+    if ai and s.get("auto_kt_doc") and (meta.get("runbook") or {}).get("state", "none") == "none":
         runbook(sid)
     if sid in _cancel:
         _cancel.discard(sid)
         return
-    if s.get("auto_invite") and (store.get(sid).get("invite") or {}).get("state", "none") == "none":
+    if ai and s.get("auto_invite") and (store.get(sid).get("invite") or {}).get("state", "none") == "none":
         invite(sid)
     if s.get("drive_outputs") and out_mod.drive_outputs_dir() is not None:
         drive(sid)

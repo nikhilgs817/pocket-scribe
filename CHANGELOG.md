@@ -1,9 +1,18 @@
 # What's new
 
-## Unreleased · Desktop
+## 2.1.0 · Desktop
 
-- **New port: 8766.** Pocket Scribe Desktop now runs on http://127.0.0.1:8766, because Plate & Pulse also used 8765 and the two couldn't run at the same time. Set `KTSCRIBE_PORT` to use another.
-- **Install Hub.** A `vX.Y.Z` tag publishes the desktop zip, and `commandcenter.json` tells Install Hub how to install, update, start, stop and open it.
+- **New screens.** Recordings are in the sidebar, the sound wave is the timeline, and progress shows only while something is being made. Light and dark, any window size.
+- **Automation Hub.** One screen for everything the app does by itself, each with a switch, a time, Run now and a history: phone recordings, documents, invites, copies to Drive, backup, update, trash and old videos.
+- **Backup and restore.** Every night, with a real test restore every month. Going back is one click.
+- **It carries on.** After a restart, or when your local AI was off and is back.
+- **Record on the PC.** The screen with its sound, the webcam, or sound only.
+- **Your choice of AI.** None, a model on your PC, your own Anthropic, OpenAI or Gemini key, or AI Bridge. Without an AI you still get the transcript, screenshots and search.
+- **Search** in everything that was said and shown. **Trash** with undo. The KT document is edited section by section.
+- **Keys** moved to the computer's credential store. Keys you saved before move by themselves.
+- **Demo.** `python run.py --demo` opens the app with made-up recordings.
+- **Port 8766** instead of 8765. Set `KTSCRIBE_PORT` to use another.
+- **Command Center** can install, update, start, stop and open the app, runs the same jobs, and its own backup now copies only `data\backups` instead of all videos.
 
 ## 2026-11-26 · Desktop 2.0 and phone 0.6.0
 

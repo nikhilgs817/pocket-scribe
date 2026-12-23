@@ -1,109 +1,119 @@
-<p align="center">
-  <img src="static/icon.svg" width="84" alt="Pocket Scribe icon">
-</p>
+<p align="center"><img src="static/icon.svg" width="84" alt="Pocket Scribe icon"></p>
 
 <h1 align="center">Pocket Scribe</h1>
 
 <p align="center">
-  Record a KT call or meeting on an old Android phone.<br>
-  Get the transcript, screenshots, KT document, meeting invite and a bundle for Claude on your Windows PC, with your own local models.
+  Record a handover call. Get the transcript, the screenshots that matter, a step-by-step KT document and a follow-up invite.<br>
+  Everything can stay on your own PC.
 </p>
 
+<p align="center"><img src="docs/images/make-a-document.gif" width="860" alt="A recording being processed: the wave fills, the transcript appears line by line, and the finished KT document opens"></p>
+
 <p align="center">
+  <a href="https://github.com/nikhilgs817/pocket-scribe/releases/latest"><b>Download</b></a> ·
   <a href="docs/INSTALL.md"><b>Install</b></a> ·
   <a href="docs/user-guide.md"><b>User guide</b></a> ·
-  <a href="docs/COWORK-INSTALL-PROMPT.md"><b>Install with Claude Cowork</b></a> ·
+  <a href="docs/OPERATIONS.md"><b>Automation and backups</b></a> ·
   <a href="CHANGELOG.md"><b>What's new</b></a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.png">
-  <img src="docs/images/main-light.png" alt="Pocket Scribe Desktop main page with three sessions and the phone strip">
-</picture>
+## Quick start
 
-## What it does
+1. Download the zip from the [latest release](https://github.com/nikhilgs817/pocket-scribe/releases/latest) and extract it to a folder you'll keep.
+2. Double-click **`Setup Pocket Scribe Desktop.bat`**. It brings Python and everything else it needs, and puts an icon on your Desktop.
+3. Open **Pocket Scribe Desktop** and drop a recording on the page.
 
-You sit in a call where someone shares their screen and walks you through a job, such as renewing TLS certificates. The phone records it. The PC turns it into everything you need afterwards.
+You get the transcript and the screenshots straight away, without any AI. For the documents, choose an AI in **Settings › AI**.
 
-| | Phone: **Pocket Scribe** | PC: **Pocket Scribe Desktop** |
-|---|---|---|
-| **Job** | Records audio, or audio and video, with the screen off | Turns the recording into outputs |
-| **Hands off by** | Uploading to the **Pocket Scribe** folder in Google Drive | Picking it up from Google Drive for desktop by itself |
-| **You get** | A named recording, kept until Drive confirms it | Transcript, screenshots, summary, KT document, meeting invite, Claude bundle and Q&A |
-| **Runs on** | Android 8 or later | Windows 10 or 11, models on **Ollama**, **vLLM** or (optional) **Claude** |
+Want to look around first? `python run.py --demo` opens it with made-up recordings, in a folder of their own.
 
-## Highlights
+## What you get from one recording
 
-- **One clean page.** Every session is a card with a six-step rail: Audio, Transcript, Screenshots, Summary, KT document, Invite. Light and dark mode, soft animations, an **i** button that explains everything and a full **Settings** page.
-- **Hands-free from the phone.** Name the recording on the phone, and the PC starts processing as soon as Drive syncs it. Finished outputs are copied back to **Pocket Scribe › Outputs** in Drive so you can open them anywhere.
-- **Screenshots that matter.** A frame is kept each time the shared screen changes, then described by a vision model. Webcam-only frames are hidden.
-- **A KT document you can edit.** Written step by step from the transcript and screenshots, with `[mm:ss]` links back to the video. Export Word, PDF or Markdown.
-- **A meeting invite.** Subject, agenda, attendees and prep for the follow-up, as text or an `.ics` for Outlook.
-- **A bundle for Claude.** One zip with a brief, the transcript, the KT document and the screenshots, ready to give Claude to build the automation you just watched.
-- **Your models, your PC.** Ollama or any OpenAI-compatible server such as vLLM. Claude is there if you want it, with the key stored encrypted on the PC.
-
-## Screens
-
-| Session overview | KT document |
+| | |
 |---|---|
-| ![Session overview with summary, key points and chapters](docs/images/session-overview-light.png) | ![KT document with a table and an embedded screenshot](docs/images/session-kt-dark.png) |
-| **Screenshots** | **Meeting invite** |
-| ![Screenshots kept at each screen change, with descriptions](docs/images/session-screenshots-light.png) | ![Meeting invite draft with agenda and .ics download](docs/images/session-invite-light.png) |
-| **Claude bundle** | **Ask** |
-| ![Claude bundle with goal, file list and Drive copy](docs/images/session-bundle-light.png) | ![Ask answering with timestamp links](docs/images/session-ask-dark.png) |
-| **Settings** | **How it works (i)** |
-| ![Settings: AI models, Drive, outputs, screenshots, speech, templates, appearance](docs/images/settings-light.png) | ![The info page](docs/images/info-dark.png) |
+| ![The KT document with a table and a screenshot](docs/images/document-light.webp) **KT document.** The steps, with the screenshots in place and a link to the moment each thing was said. Click a section to change it. | ![The transcript](docs/images/transcript.webp) **Transcript.** Made on your PC with Whisper. Correct a line, or a misheard name everywhere at once. |
+| ![Screenshots](docs/images/screenshots.webp) **Screenshots.** One each time the shared screen changes. Pictures with only faces are left out. | ![Asking a question](docs/images/ask.webp) **Ask.** Answers come only from the recording, and link to the moment. |
+| ![The invite](docs/images/invite.webp) **Follow-up invite.** From the open questions and to-dos, for your calendar. | ![For Claude](docs/images/claude.webp) **For Claude.** One zip with a brief and everything above, to build the automation you just watched. |
 
-More screens, in both themes, are in the [user guide](docs/user-guide.md).
+It works the same in the dark:
 
-## Install in three steps
+![Dark theme](docs/images/document-dark.webp)
 
-1. **Get a model server.** Install [Ollama for Windows](https://docs.ollama.com/windows) and pull a writer and an assistant model, for example `ollama pull gpt-oss:120b` and `ollama pull qwen3.6:27b`. A vLLM server works too.
-2. **Install the desktop app.** Download this repository to a folder you'll keep, for example `C:\Users\you\Pocket Scribe`, and double-click **`Setup Pocket Scribe Desktop.bat`**. It takes 5 to 10 minutes the first time and puts a **Pocket Scribe Desktop** icon on your Desktop.
-3. **Connect the phone.** Build and install the Android app, connect Google Drive in its Settings, and sign in to the same account in Google Drive for desktop on the PC.
+## Three ways to record
 
-The [install guide](docs/INSTALL.md) has every step, including the one-time Google setup. To have Claude Cowork do the PC part for you, paste the [Cowork install prompt](docs/COWORK-INSTALL-PROMPT.md).
+- **On an old Android phone** leaning against the monitor, with the screen off. It sends the recording through your own Google Drive, and the PC starts by itself.
+- **On the PC**: the screen with the sound of the call, the webcam, or sound only.
+- **Any file you have**: MP4, MKV, MOV, WEBM, MP3, M4A or WAV.
+
+## Choose your AI, or none
+
+| Choice | What leaves your PC |
+|---|---|
+| **No AI** | Nothing. You get the transcript, screenshots and search |
+| **A model on your PC**: Ollama, LM Studio or vLLM | Nothing |
+| **Your own API key**: Anthropic, OpenAI or Gemini | The transcript and screenshots go to that company, and it bills you |
+| **AI Bridge** | Depends on what you allow in AI Bridge |
 
 ## How it works
 
-```
-Phone                        Google Drive                     PC
-─────                        ────────────                     ──
-record ─► name & save ─────► My Drive › Pocket Scribe ──────► Pocket Scribe Desktop
-                             (mp4/m4a + details .json)        │
-                                                              ├─ ffmpeg ─► Whisper ─► transcript
-                                                              ├─ screen-change detection ─► screenshots ─► vision model
-                                                              ├─ assistant model ─► summary, chapters, invite, Ask
-                                                              ├─ writer model ─► KT document
-                                                              └─ zip ─► Claude bundle
-                             My Drive › Pocket Scribe ◄───────┘ copies KT document, invite and bundle
-                             › Outputs
+```mermaid
+flowchart LR
+  subgraph rec [Record]
+    P[Android phone]
+    S[Screen, webcam or microphone]
+    F[A file]
+  end
+  P -->|your Google Drive| A
+  S --> A
+  F --> A
+  subgraph pc [Pocket Scribe Desktop, on your PC]
+    A[Sound] --> T[Transcript<br>Whisper] --> C[Screenshots] --> M[Summary] --> D[KT document] --> I[Invite]
+    H[Automation Hub<br>backup, update, clean-up]
+  end
+  AI[The AI you chose] -.-> M & D & I
+  D & I -->|if you want| G[Google Drive<br>Outputs]
+  CC[Command Center, optional] -.-> H
+  style P fill:#e8ebf2,stroke:#49566e,color:#22283a
+  style S fill:#e8ebf2,stroke:#49566e,color:#22283a
+  style F fill:#e8ebf2,stroke:#49566e,color:#22283a
+  style A fill:#49566e,stroke:#49566e,color:#fff
+  style T fill:#49566e,stroke:#49566e,color:#fff
+  style C fill:#49566e,stroke:#49566e,color:#fff
+  style M fill:#d23f35,stroke:#d23f35,color:#fff
+  style D fill:#d23f35,stroke:#d23f35,color:#fff
+  style I fill:#d23f35,stroke:#d23f35,color:#fff
+  style AI fill:#fbe3e0,stroke:#d23f35,color:#22283a
+  style H fill:#f6e3cc,stroke:#e67e22,color:#22283a
+  style G fill:#dcefe4,stroke:#3c8c61,color:#22283a
+  style CC fill:#f6e3cc,stroke:#e67e22,color:#22283a
 ```
 
-| Step | Runs where | Model |
-|---|---|---|
-| Speech to text | Your PC | Whisper large-v3-turbo (faster-whisper on CPU, or whisper.cpp on GPU) |
-| Screenshot descriptions | Your model server | **Vision** model, for example `qwen3.6:27b` |
-| Summary, chapters, invite, Ask | Your model server | **Assistant** model, for example `qwen3.6:27b` |
-| KT document | Your model server | **Writer** model, for example `gpt-oss:120b` |
+The dark steps need no AI. The red ones use the AI you chose.
 
-Models are picked for you on first launch. You can change any of them in **Settings › AI models**.
+## It looks after itself
+
+![The Automation Hub: running a backup, looking at its history, and switching a job off and on](docs/images/automation-hub.gif)
+
+The **Automation Hub** picks up phone recordings, makes a backup every night and tests one every month, updates the app, and empties the trash. Each job has a switch, a time, **Run now** and a history. See [Automation and backups](docs/OPERATIONS.md).
 
 ## Privacy
 
-The desktop app listens only on `127.0.0.1`. Recordings, transcripts and outputs stay in the app's `data` folder and in your own Google Drive. Nothing goes to a cloud model unless you choose **Claude** in Settings. API keys are encrypted with Windows (DPAPI) and never shown again after you save them. The phone uses the `drive.file` scope, so it can only see files it created.
+- The app listens only on `127.0.0.1`, so nobody else on your network can open it.
+- Recordings and documents stay in the app's `data` folder, and in your own Google Drive if you use the phone.
+- API keys are kept in the computer's credential store, never in a file, and never shown again.
+- The phone can only see the Drive files it made itself (`drive.file`).
 
-## Repository layout
+## Not there yet
+
+- Setup is for Windows. There is no installer for Mac, and no container image or Helm chart. On Mac and Linux you can run it from source: `pip install -r requirements.txt && python run.py`.
+- The Android app isn't a download yet. You [build it yourself](docs/INSTALL.md#5-pocket-scribe-on-the-phone), because Google ties its Drive sign-in to your own key.
+
+## For developers
 
 | Path | What it is |
 |---|---|
-| `app/`, `static/`, `run.py`, `launcher.py` | Pocket Scribe Desktop (FastAPI server and the single-page app) |
-| `Setup Pocket Scribe Desktop.bat`, `scripts/` | One-time Windows setup and shortcuts |
-| `pocket-scribe/` | Pocket Scribe for Android (Kotlin) |
-| `docs/` | Install guide, user guide, Cowork prompt and screenshots |
-| `tests/` | Desktop tests (`python -m pytest -q tests`) |
-
-## Help
-
-- [Troubleshooting](docs/user-guide.md#troubleshooting)
-- [What's new](CHANGELOG.md)
+| `app/`, `run.py` | The server (Python, FastAPI) |
+| `static/` | The page: plain HTML, CSS and JavaScript, no build step. [Design](DESIGN.md) |
+| `pocket-scribe/` | The Android app (Kotlin) |
+| `tests/` | `python -m pytest -q tests` |
+| `scripts/take_pictures.py` | Retakes every picture in the docs from the demo recordings |

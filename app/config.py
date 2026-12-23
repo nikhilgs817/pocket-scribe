@@ -1,4 +1,5 @@
 """App settings: stored as JSON in the data folder, editable from the UI."""
+import copy
 import json
 import os
 import threading
@@ -6,7 +7,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.environ.get("KTSCRIBE_DATA", ROOT / "data"))
+DEMO = os.environ.get("KTSCRIBE_DEMO") == "1"
+DATA_DIR = Path(os.environ.get("KTSCRIBE_DATA", ROOT / "data" / "demo" if DEMO else ROOT / "data"))
 SESSIONS_DIR = DATA_DIR / "sessions"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 
@@ -66,12 +68,12 @@ I recorded a working session and turned it into the files in this folder:
 """
 
 DEFAULTS = {
-    # AI engine: ollama | openai (vLLM or any OpenAI-compatible server) | anthropic (Claude, cloud)
-    "llm_provider": "ollama",
+    # AI: none | ollama | openai (vLLM, LM Studio or any OpenAI-compatible server) | anthropic | chatgpt (OpenAI's API)
+    #     | gemini | bridge (AI Bridge). A new install starts with none and works at once.
+    "llm_provider": "none",
     "ollama_url": "http://127.0.0.1:11434",
     "openai_url": "http://127.0.0.1:8000/v1",
-    "openai_key_enc": "",
-    "anthropic_key_enc": "",
+    "bridge_url": "http://127.0.0.1:7070",
     # Model roles (auto-filled from installed Ollama models on first run)
     "writer_model": "",      # runbooks & documents  -> gpt-oss:120b
     "assistant_model": "",   # summary, chapters, Q&A -> Qwen3.6-35B-A3B
@@ -109,9 +111,32 @@ DEFAULTS = {
     "theme": "system",               # system | light | dark
     "animations": True,
     "runbook_template": DEFAULT_RUNBOOK_TEMPLATE,
+    # Automation Hub: the only copy of the daily schedules
+    "schedule": {"backup": {"enabled": True, "time": "02:00"},
+                 "videos": {"enabled": False, "time": "01:00"},   # off until the person approves the rule
+                 "update": {"enabled": True, "time": "03:00", "day": 6},     # Sundays
+                 "trash": {"enabled": True, "time": "18:00"}},
+    "clean_videos_days": 90,
+    "clean_videos_ok": False,        # the person turned the rule on themselves
 }
 
-SECRET_FIELDS = {"anthropic_key": "anthropic_key_enc", "openai_key": "openai_key_enc"}
+# what the page sends -> name in the system credential store
+def patient(act):
+    """Windows refuses to read or swap a file for the moment another thread has it open. Try again for up to a second."""
+    for i in range(20):
+        try:
+            return act()
+        except PermissionError:
+            if i == 19:
+                raise
+            time.sleep(.05)
+
+
+SECRET_FIELDS = {"anthropic_key": "anthropic", "openai_key": "local", "chatgpt_key": "openai", "gemini_key": "gemini"}
+# "Reset settings" leaves these alone: how the AI is connected and where the phone's recordings are
+KEEP_ON_RESET = ("llm_provider", "ollama_url", "openai_url", "bridge_url", "writer_model", "assistant_model",
+                 "vision_model", "max_context", "phone_recordings_folder", "auto_process_since", "asr_engine", "whispercpp_exe",
+                 "whispercpp_model")
 
 _lock = threading.Lock()
 
@@ -122,34 +147,72 @@ def ensure_dirs():
 
 def load() -> dict:
     ensure_dirs()
-    data = dict(DEFAULTS)
+    data = copy.deepcopy(DEFAULTS)
     if SETTINGS_FILE.exists():
         try:
-            data.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
+            saved = json.loads(patient(lambda: SETTINGS_FILE.read_text(encoding="utf-8")))
         except Exception:
-            pass
+            return data
+        # before 2.1 the choice was missing until it was changed, and meant Ollama
+        data.update({"llm_provider": "ollama"} if "ollama_url" in saved and "schedule" not in saved else {})
+        schedule = {k: {**v, **(saved.get("schedule") or {}).get(k, {})} for k, v in data["schedule"].items()}
+        data.update(saved, schedule=schedule)
     return data
 
 
 def public(data: dict) -> dict:
-    """Settings as the page sees them: keys never leave the PC, only whether one is set."""
+    """Settings as the page sees them: for a key, only whether one is set."""
+    from . import secret_store
     out = {k: v for k, v in data.items() if not k.endswith("_key_enc")}
-    for plain, enc in SECRET_FIELDS.items():
-        out[plain + "_set"] = bool(data.get(enc))
+    for field, name in SECRET_FIELDS.items():
+        out[field + "_set"] = bool(secret_store.get_key(name))
     return out
+
+
+def on_provider_change(updates: dict) -> dict:
+    """Model names differ between AIs, so a new choice clears them and the next check picks fresh ones."""
+    if "llm_provider" in updates and updates["llm_provider"] != load()["llm_provider"]:
+        return {**{k: "" for k in ("writer_model", "assistant_model", "vision_model")}, **updates}
+    return updates
+
+
+def migrate():
+    """Once per start: move API keys that older versions kept in settings.json to the credential store."""
+    from . import secret_store
+    with _lock:
+        if not SETTINGS_FILE.exists():
+            return
+        data = load()
+        if secret_store.migrate(data):
+            _write(data)
+
+
+def reset() -> dict:
+    with _lock:
+        old = load()
+        data = {**copy.deepcopy(DEFAULTS), **{k: old[k] for k in KEEP_ON_RESET if k in old}}
+        data.update({k: v for k, v in old.items() if k.endswith("_key_enc")})
+        _write(data)
+        return data
+
+
+def _write(data: dict):
+    tmp = SETTINGS_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    patient(lambda: tmp.replace(SETTINGS_FILE))
 
 
 def save(updates: dict) -> dict:
     from . import secret_store
     with _lock:
         data = load()
-        for plain, enc in SECRET_FIELDS.items():
-            if plain in updates and isinstance(updates[plain], str):
-                data[enc] = secret_store.protect(updates[plain].strip())
+        for field, name in SECRET_FIELDS.items():
+            if isinstance(updates.get(field), str):
+                secret_store.set_key(name, updates[field].strip())
         if updates.get("auto_process_phone") and not data.get("auto_process_phone"):
             data["auto_process_since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         for k, v in updates.items():
-            if k in DEFAULTS and not k.endswith("_key_enc"):
+            if k in DEFAULTS:
                 data[k] = v
-        SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        _write(data)
         return data

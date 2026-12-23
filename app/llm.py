@@ -1,24 +1,37 @@
-"""Model client for the three engines Pocket Scribe can use.
+"""Model client for every AI choice Pocket Scribe offers.
 
+- none:      no AI. The transcript, screenshots and search still work.
 - ollama:    local Ollama (/api/chat).
 - openai:    any OpenAI-compatible server, such as vLLM, LM Studio or llama.cpp (/v1/chat/completions).
-- anthropic: Claude in the cloud through the official anthropic SDK (optional, needs an API key).
+- anthropic: Claude through the official anthropic SDK, with the person's own API key.
+- chatgpt:   OpenAI's API, with the person's own API key.
+- gemini:    Google Gemini through its OpenAI-compatible address, with the person's own API key.
+- bridge:    AI Bridge on this PC. It takes text only, so it can't describe screenshots.
 
 Every public function takes the settings dict `s`, so the provider, URL and key come from one place.
 Messages use one shape everywhere: {"role", "content", "images": [base64 jpeg, ...]}.
 """
 import json
 import math
+import re
 import urllib.error
 import urllib.request
 
-from . import secret_store
+from . import ccmcp, config, demo, secret_store
 
 PROVIDERS = {
+    "none": "No AI",
     "ollama": "Ollama",
     "openai": "vLLM / OpenAI-compatible",
     "anthropic": "Claude (cloud)",
+    "chatgpt": "OpenAI (cloud)",
+    "gemini": "Gemini (cloud)",
+    "bridge": "AI Bridge",
 }
+CLOUD_URL = {"chatgpt": "https://api.openai.com/v1", "gemini": "https://generativelanguage.googleapis.com/v1beta/openai"}
+KEY_NAME = {"anthropic": "anthropic", "openai": "local", "chatgpt": "openai", "gemini": "gemini"}
+WHO = {"openai": "the model server", "chatgpt": "OpenAI", "gemini": "Gemini", "bridge": "AI Bridge"}
+APP_ID = "pocket-scribe-desktop"
 
 CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
 
@@ -29,13 +42,21 @@ class LLMError(RuntimeError):
 
 # --------------------------------------------------------------------------- settings helpers
 
+class Unreachable(LLMError):
+    """The AI didn't answer at all, so the same request can work later."""
+
+
 def provider(s: dict) -> str:
-    p = (s.get("llm_provider") or "ollama").lower()
-    return p if p in PROVIDERS else "ollama"
+    p = (s.get("llm_provider") or "none").lower()
+    return p if p in PROVIDERS else "none"
 
 
 def base_url(s: dict) -> str:
     p = provider(s)
+    if p in CLOUD_URL:
+        return CLOUD_URL[p]
+    if p == "bridge":
+        return (s.get("bridge_url") or "http://127.0.0.1:7070").rstrip("/") + "/v1"
     if p == "openai":
         return (s.get("openai_url") or "http://127.0.0.1:8000/v1").rstrip("/")
     return (s.get("ollama_url") or "http://127.0.0.1:11434").rstrip("/")
@@ -43,16 +64,24 @@ def base_url(s: dict) -> str:
 
 def api_key(s: dict) -> str:
     p = provider(s)
-    if p == "anthropic":
-        return secret_store.unprotect(s.get("anthropic_key_enc", "")) or secret_store.env_key("anthropic")
-    if p == "openai":
-        return secret_store.unprotect(s.get("openai_key_enc", "")) or secret_store.env_key("openai")
-    return ""
+    if p == "bridge":
+        return ccmcp.aibridge_token(APP_ID) or ""
+    return secret_store.get_key(KEY_NAME[p]) if p in KEY_NAME else ""
+
+
+def _need_key(s: dict) -> str:
+    key, p = api_key(s), provider(s)
+    if not key and p in ("chatgpt", "gemini"):
+        raise LLMError(f"Add your {WHO[p]} API key in Settings > AI.")
+    if not key and p == "bridge":
+        raise LLMError("Pocket Scribe isn't connected to AI Bridge yet. In Command Center, open Pocket Scribe and "
+                       "choose Connect to AI Bridge.")
+    return key
 
 
 def describe(s: dict) -> str:
     p = provider(s)
-    return PROVIDERS[p] if p == "anthropic" else f"{PROVIDERS[p]} at {base_url(s)}"
+    return PROVIDERS[p] if p in ("none", "anthropic", "chatgpt", "gemini") else f"{PROVIDERS[p]} at {base_url(s)}"
 
 
 # --------------------------------------------------------------------------- http
@@ -77,13 +106,24 @@ def _req(url: str, path: str, body: dict | None = None, timeout=30, key: str = "
             pass
         raise LLMError(f"{who} error ({e.code}): {detail}") from None
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
-        raise LLMError(f"Can't reach {who} at {url}. Is it running? ({e})") from None
+        raise Unreachable(f"Can't reach {who} at {url}. Is it running? ({e})") from None
 
 
 # --------------------------------------------------------------------------- model lists
 
 def list_models(s: dict) -> list[dict]:
     p = provider(s)
+    if config.DEMO:
+        return [{"name": "demo", "size_gb": 0, "capabilities": ["completion", "vision"]}]
+    if p == "none":
+        return []
+    if p in ("chatgpt", "gemini", "bridge"):
+        with _req(base_url(s), "/models", timeout=15, key=_need_key(s), who=WHO[p]) as r:
+            names = [m.get("id", "").removeprefix("models/") for m in json.loads(r.read()).get("data", [])]
+        if p != "bridge":
+            names = sorted((n for n in names if _writes_text(n)), reverse=True)
+        caps = ["completion"] if p == "bridge" else ["completion", "vision"]
+        return [{"name": n, "size_gb": 0, "capabilities": caps} for n in names if n]
     if p == "openai":
         with _req(base_url(s), "/models", timeout=5, key=api_key(s), who="the model server") as r:
             data = json.loads(r.read()).get("data", [])
@@ -117,6 +157,26 @@ def list_models(s: dict) -> list[dict]:
     return out
 
 
+def _writes_text(name: str) -> bool:
+    """Leave out the models of a cloud account that don't answer with text."""
+    n = name.lower()
+    return n.startswith(("gpt-", "o3", "o4", "gemini-")) and not any(
+        k in n for k in ("image", "audio", "tts", "realtime", "transcribe", "embedding", "live", "instruct", "search",
+                         "omni-1", "computer", "codex"))
+
+
+def _newest(names: list[str], *keys: str) -> str:
+    """The highest version whose name holds one of the keys. Dated copies and previews only when nothing else fits."""
+    def rank(n):
+        nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", n)]
+        return (not re.search(r"\d{4}|preview|exp", n), nums[:1] or [0], -len(n))
+    for k in keys:
+        hits = [n for n in names if k in n.lower()]
+        if hits:
+            return max(hits, key=rank)
+    return max(names, key=rank)
+
+
 def auto_assign(settings: dict, models: list[dict]) -> dict:
     """Fill empty model roles with sensible picks from what the server offers."""
     names = [m["name"] for m in models]
@@ -132,6 +192,16 @@ def auto_assign(settings: dict, models: list[dict]) -> dict:
         if not settings.get("vision_model"):
             upd["vision_model"] = pick("claude-haiku-5-5", "haiku", "sonnet")
         return upd
+    if provider(settings) in ("chatgpt", "gemini", "bridge"):
+        p = provider(settings)
+        if p == "bridge":
+            best = quick = "auto" if "auto" in names else names[0]
+        elif p == "gemini":
+            best, quick = _newest(names, "pro", "flash"), _newest(names, "flash")
+        else:
+            best, quick = _newest(names, "sol", "gpt-"), _newest(names, "luna", "mini", "gpt-")
+        upd = {"writer_model": best, "assistant_model": quick, "vision_model": "" if p == "bridge" else quick}
+        return {k: v for k, v in upd.items() if v and not settings.get(k)}
     by_size = sorted(models, key=lambda m: m["size_gb"], reverse=True)
 
     def find(*keys):
@@ -170,10 +240,15 @@ def ctx_for(prompt_tokens: int, out_tokens: int, cap: int) -> int:
 def chat(s: dict, model: str, messages: list[dict], *, role="assistant", effort="medium",
          num_ctx=16384, max_tokens=4096, temperature=0.3, fmt=None, stream=True):
     """Yields ('thinking'|'content', text) tuples. Non-streaming callers can use chat_text()."""
+    if config.DEMO:
+        yield from demo.chat(messages)
+        return
+    if provider(s) == "none":
+        raise LLMError("No AI is chosen. Pick one in Settings > AI.")
     if not model:
         raise LLMError(f"No {role} model selected. Open Settings and pick one.")
     p = provider(s)
-    if p == "openai":
+    if p in ("openai", "chatgpt", "gemini", "bridge"):
         yield from _chat_openai(s, model, messages, role, effort, max_tokens, temperature, fmt)
     elif p == "anthropic":
         yield from _chat_claude(s, model, messages, role, effort, max_tokens, fmt)
@@ -250,23 +325,33 @@ def _openai_messages(messages):
 
 
 def _chat_openai(s, model, messages, role, effort, max_tokens, temperature, fmt):
-    body = {"model": model, "messages": _openai_messages(messages), "stream": True,
-            "max_tokens": int(max_tokens), "temperature": temperature}
-    if "gpt-oss" in model.lower():
+    p = provider(s)
+    key = _need_key(s) if p != "openai" else api_key(s)
+    if p == "bridge" and any(m.get("images") for m in messages):
+        raise LLMError("AI Bridge takes text only, so it can't look at screenshots.")
+    body = {"model": model, "messages": _openai_messages(messages), "stream": True}
+    if p == "chatgpt":
+        # OpenAI's reasoning models count their thinking in this limit and take no temperature
+        body["max_completion_tokens"] = int(max_tokens) + 8000
+    else:
+        body.update(max_tokens=int(max_tokens) + (8000 if p == "gemini" else 0), temperature=temperature)
+    if "gpt-oss" in model.lower() or p in ("chatgpt", "gemini"):
         body["reasoning_effort"] = effort if role == "writer" else "low"
     if fmt is not None:
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "output", "schema": fmt}}
-    try:
-        resp = _req(base_url(s), "/chat/completions", body, timeout=900, key=api_key(s), who="the model server")
-    except LLMError as e:
-        retry = False
-        if "response_format" in body and "response_format" in str(e).lower():
-            body.pop("response_format"); retry = True
-        if "reasoning_effort" in body and "reasoning" in str(e).lower():
-            body.pop("reasoning_effort"); retry = True
-        if not retry:
-            raise
-        resp = _req(base_url(s), "/chat/completions", body, timeout=900, key=api_key(s), who="the model server")
+    # A server names the option it doesn't know; leave that one out and ask again.
+    optional = {"response_format": "response_format", "reasoning_effort": "reasoning", "temperature": "temperature",
+                "max_completion_tokens": "max_completion_tokens"}
+    while True:
+        try:
+            resp = _req(base_url(s), "/chat/completions", body, timeout=900, key=key, who=WHO[p])
+            break
+        except LLMError as e:
+            drop = [k for k, word in optional.items() if k in body and word in str(e).lower()]
+            if not drop:
+                raise
+            for k in drop:
+                body.pop(k)
     with resp:
         for raw in resp:
             line = raw.decode("utf-8", "replace").strip()
@@ -296,7 +381,7 @@ def _anthropic_client(s):
         raise LLMError("The Claude option needs the 'anthropic' package. Run Setup again to install it.") from None
     key = api_key(s)
     if not key:
-        raise LLMError("Add your Claude API key in Settings > AI models.")
+        raise LLMError("Add your Claude API key in Settings > AI.")
     return anthropic.Anthropic(api_key=key, max_retries=3)
 
 

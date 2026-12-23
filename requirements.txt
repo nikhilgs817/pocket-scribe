@@ -7,3 +7,4 @@ pillow
 python-docx>=1.1
 reportlab>=4.0
 anthropic>=2.0
+keyring>=25

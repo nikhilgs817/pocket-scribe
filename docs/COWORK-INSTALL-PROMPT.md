@@ -44,9 +44,9 @@ The install guide is docs/INSTALL.md in that repository. Follow these steps in o
      Report "ffmpeg", "ollama" (model server reachable), "provider" and the model names it lists.
 
 5. First run. Open http://127.0.0.1:8766 and walk me through:
-   - Settings (gear) > AI models: pick Ollama or vLLM, check the address, click "Test & load models",
-     and confirm Writer, Assistant and Vision each have a model.
-   - Settings > Phone & Google Drive: if the Pocket Scribe folder exists, confirm the app found it.
+   - Settings > AI: ask me who should write the documents: no AI, a model on my PC, my own API key, or AI Bridge.
+     For a model on my PC, check the address, and press Test beside each model.
+   - Settings > Phone and Drive: if the Pocket Scribe folder exists, confirm the app found it.
      If not, tell me it will appear after the phone's first upload.
    Then give me a three-line summary: installed where, models in use, anything I still need to do.
 
@@ -75,4 +75,4 @@ Rules:
 
 When it's done you'll see the main page:
 
-![Pocket Scribe Desktop main page](images/main-light.png)
+![Pocket Scribe Desktop main page](images/document-light.webp)

@@ -1,25 +1,46 @@
 # Pocket Scribe user guide
 
-**Pocket Scribe** records on your Android phone. **Pocket Scribe Desktop** turns the recording into a transcript, screenshots, a summary, a KT document, a meeting invite and a bundle for Claude on your Windows PC. Google Drive carries the recording between them.
+New here? Start with the [install guide](INSTALL.md). To look around with made-up recordings, run `python run.py --demo`.
 
-New here? Start with the [install guide](INSTALL.md).
-
-- [The idea in one example](#the-idea-in-one-example)
+- [An example](#an-example)
+- [Add a recording](#add-a-recording)
 - [On the phone](#on-the-phone)
-- [The main page](#the-main-page)
-- [Inside a session](#inside-a-session)
-- [Use the outputs](#use-the-outputs)
+- [While it works](#while-it-works)
+- [Read, listen and correct](#read-listen-and-correct)
+- [Ask](#ask)
+- [Take it with you](#take-it-with-you)
+- [Find something](#find-something)
 - [Settings](#settings)
 - [Troubleshooting](#troubleshooting)
 
-## The idea in one example
+What the app does by itself, and backups, are in [Automation and backups](OPERATIONS.md).
 
-You're a DevOps engineer. Arjun from the server team shares his screen and shows how he renews the production TLS certificates. You want to automate it.
+## An example
 
-1. You lean the old phone against the monitor and tap **Start recording** in Pocket Scribe.
-2. When the call ends you tap **Stop recording** and name it *TLS certificate renewal KT*.
-3. By the time you're back at your desk, Pocket Scribe Desktop has the transcript, the five screens that mattered, a KT document and a follow-up invite.
-4. On **Claude bundle** you type *"A Bash script that renews the nginx certificate exactly as shown"*, download the zip and give it to Claude.
+Arjun from the server team shares his screen and shows how he renews the TLS certificates. You want to do it yourself next time.
+
+1. You record the call, on an old phone or on the PC.
+2. When it ends, Pocket Scribe writes down what was said and keeps a picture each time the screen changed.
+3. You get a KT document with the steps, and an invite for the open questions.
+4. You correct one server name and send the document to your team.
+
+## Add a recording
+
+Press **Add a recording**.
+
+![Add a recording](images/add.webp)
+
+- **A file.** Drop it anywhere in the window, choose it, or paste its path. With a path the file is used where it is and not copied.
+- **Record on this PC.** *This screen* takes the call with its sound and your microphone, and gives the sharpest screenshots. When the browser asks which screen, also turn on **Also share system audio** to hear the others. *Webcam* is for a talk in the room, *Sound only* makes the smallest file.
+- **From your phone.** They arrive by themselves. **Check now** looks straight away.
+
+![Recording sound on the PC](images/record-on-pc.gif)
+
+A recording on the PC is saved every two seconds. If the window closes, it is offered again under **Unfinished recording**. Tell the others that you're recording.
+
+A new recording waits for **Process it**, so you can set the language, how many screenshots to keep, and names to listen for. Recordings from the phone start by themselves, as long as the switch **From your phone** in the sidebar is on.
+
+![A recording that waits for you](images/waiting.webp)
 
 ## On the phone
 
@@ -49,173 +70,109 @@ The phone app has one screen for recording, plus **Recordings** and **Settings**
 
 Recordings are saved in parts every two minutes, so a crash loses little. The phone keeps its copy until Drive confirms the upload.
 
-## The main page
+## While it works
 
-![Main page](images/main-light.png)
+The wave fills and the steps under it move on: **Audio, Transcript, Screenshots, Summary, KT document, Invite**. The transcript appears line by line. You can close the window; the work goes on. **Stop** stops it, and what is done stays.
 
-| Part | What it does |
-|---|---|
-| **Pill** (top right) | **MODELS READY**, **PICK MODELS**, **AI OFFLINE** or **NEEDS FFMPEG**. When something needs fixing, a banner under the header links to Settings |
-| **Sun / moon** | Light or dark mode |
-| **i** | How it works, what each output is, the step legend, privacy, shortcuts and this PC's setup |
-| **Gear** | Settings |
-| **Drop a recording here** | Drop a file, click **Add recording**, or paste a path and press Enter. A pasted path is used in place, so large files aren't copied |
-| **Options** | Title, language, screenshot amount and words to know for the next recording you add |
-| **Phone strip** | **WATCHING** when the Drive folder is found and **Auto** is on, **MANUAL** when Auto is off, **NO DRIVE** when the folder isn't found. **Check now** looks straight away |
-| **Session cards** | One per recording, newest first, with the six-step rail and a status badge |
+![Processing](images/make-a-document.gif)
 
-### The steps on each card
+If something goes wrong, the page says at which step and why. **Carry on** starts at that step, so nothing is done twice.
 
-Every session moves along **Audio › Transcript › Screenshots › Summary › KT document › Invite**.
+![A recording that stopped](images/stopped.webp)
 
-| Node | Meaning |
-|---|---|
-| Filled with a tick | Done |
-| Red ring with a dot, dashed line | Working on it |
-| **?** | Your turn: waiting for you to start it |
-| Empty | Not yet |
-| **!** | Stopped. Open the session to see why and retry |
+## Read, listen and correct
 
-Badges on the card: **WORKING**, **READY**, **YOUR TURN**, **SYNCING** (phone recording still arriving) and **STOPPED**. The record icon turns while work is running.
-
-![Main page in dark mode](images/main-dark.png)
-
-## Inside a session
-
-Click a card to open it. The header has the title, details, the badge, **Export** and delete. The rail shows progress and a line on what's happening now. On the left: the video, **Capture frame**, **Follow** (the transcript follows the video) and the chapters.
-
-### Overview
-
-![Overview](images/session-overview-light.png)
-
-The summary, key points with `[mm:ss]` links, systems and tools, action items and open questions. Click any time to jump the video there.
-
-### Transcript
-
-![Transcript](images/session-transcript-light.png)
-
-- Click a line to jump the video there.
-- Double-click a line to correct it.
-- **Find & replace** fixes a misheard word everywhere, for example *engine x* to *nginx*.
-- Search with Enter for the next match, Shift+Enter for the previous one.
-
-### Screenshots
-
-![Screenshots](images/session-screenshots-light.png)
-
-A screenshot is kept each time the shared screen changes. Each has a time and a description from the vision model.
-
-- **Fewer / Normal / More** then **Find again** re-detects with a new sensitivity.
-- **Describe all** asks the vision model again.
-- On a screenshot: describe, edit the caption, hide or delete.
-- **Show hidden & webcam** shows frames that only had faces in them. They're left out of the KT document and the bundle.
-- **Capture frame** under the video adds any moment by hand.
+The recordings are in the sidebar: what needs you is on top, then what is being worked on, then what is ready. **Fold to waves** makes the sidebar narrow. Click the wave to listen from there. A time such as **02:30** in any text jumps to that moment.
 
 ### KT document
 
-![KT document in dark mode](images/session-kt-dark.png)
+![KT document](images/document-light.webp)
 
-A step-by-step document written by the Writer model from the transcript and screenshots, following the outline in **Settings › Templates**.
+Click a section to change it. It saves as you type. **Write again** asks what should be different, for example *"Focus on the rollback"*. The version before is kept, and **Previous version** brings it back.
 
-- **Edit**, **Split** or **Preview**. Changes save as you type.
-- **Insert screenshot** puts a frame where your cursor is.
-- **Write again** opens a box for instructions, such as *"Audience is the on-call team. Focus on the rollback."* The earlier version is kept: **Previous version** swaps back.
+### Summary
 
-### Meeting invite
+![Summary](images/summary.webp)
 
-![Meeting invite](images/session-invite-light.png)
+What was said in a few lines, the key points, to-dos and open questions.
 
-A follow-up meeting drafted from the open questions and action items: subject, purpose, agenda, attendees and prep. Edit the subject and body in place. **Copy invite**, download **.ics** for Outlook or **.txt**, or **Draft again**.
+### Transcript
 
-### Claude bundle
+![Transcript](images/transcript.webp)
 
-![Claude bundle](images/session-bundle-light.png)
+Click a line to correct it, and press Enter. To correct a word everywhere, search for it, type the right one, and press **Replace**. With **Follow** on, the text moves along with the sound.
 
-1. Type what Claude should build, for example *"A Bash script that renews the nginx certificate on both servers, one at a time, with a --dry-run flag."*
-2. **Download bundle (.zip)**. It holds `BRIEF.md`, `transcript.md`, `summary.md`, `kt-document.md`, `screenshots/` with an `index.md`, and `meeting-invite.txt`.
-3. In Claude, start a chat or a Cowork task, attach the files, and paste the brief as your first message. **Copy brief** copies it.
+### Screenshots
 
-**Copy all outputs to Drive** writes the KT document (Word), the invite (.txt and .ics) and the bundle to **My Drive › Pocket Scribe › Outputs › date title**. **Open folder** opens it in File Explorer.
+![Screenshots](images/screenshots.webp)
 
-### Ask
+One each time the shared screen changed. Click a picture to see it large, describe it, put it in the document, or delete it. **Leave out** keeps it from the document and the zip. **Find more** looks again with a finer eye. **Keep this picture** under the video adds the moment you're looking at.
 
-![Ask](images/session-ask-dark.png)
+### Invite
 
-Ask anything about the session. Answers cite `[mm:ss]` so you can check them against the video. **Clear chat** starts over.
+![Invite](images/invite.webp)
 
-### Export
+A follow-up drafted from the open questions. Change anything, then **Add to calendar** saves an `.ics` file that opens in your calendar. Pocket Scribe never sends anything to people.
 
-![Export menu](images/session-export-light.png)
+### For Claude
 
-| Output | Formats |
-|---|---|
-| KT document | Word, PDF, Markdown |
-| Meeting invite | Calendar invite (.ics), text |
-| Claude bundle | .zip |
-| Transcript | Word, text, subtitles (.srt) |
-| Summary | Word, PDF |
+![For Claude](images/claude.webp)
 
-## Use the outputs
+Say what Claude should build from the call. **Save everything as a zip** gives you the brief, transcript, document and screenshots. Attach the zip in Claude and paste the brief.
 
-| You want to | Do this |
-|---|---|
-| Hand over a KT document | Export Word, or open it from **Pocket Scribe › Outputs** in Drive |
-| Book the follow-up | Download the **.ics** and open it in Outlook, or **Copy invite** into a new meeting |
-| Automate what you saw | Claude bundle, with a clear goal |
-| Check a detail | Ask, then click the time to watch that moment |
-| Subtitle the recording | Export the transcript as .srt |
+## Ask
+
+![Listening, reading along and asking](images/listen-and-ask.gif)
+
+Press **Ask** and type a question. Answers come only from this recording, and each one links to the moment so you can check it.
+
+## Take it with you
+
+![Export](images/export.webp)
+
+**Export** saves the KT document as Word, PDF or Markdown, the transcript as Word, plain text or subtitles, the invite as a calendar file, and everything as a zip. **Copy the document** keeps the layout when you paste it in Word or an email. **Copy all to Google Drive** puts them in **Pocket Scribe › Outputs**.
+
+Rename a recording by clicking its title. **Move to trash** is in the menu with the three dots. You can undo it, and it stays in the trash for 30 days.
+
+## Find something
+
+Press the magnifying glass and type. It looks in titles, everything that was said, and what was on the screenshots, in all recordings. Click a result to open that moment.
+
+![Search](images/search.webp)
 
 ## Settings
 
-Changes save as you make them; a small **Saved** note confirms it.
+Everything saves as you change it.
 
-![All settings](images/settings-all-light.png)
+| Part | What is there |
+|---|---|
+| **AI** | Who writes the documents, and which model does what. See the [install guide](INSTALL.md#3-choose-an-ai-or-none) |
+| **What it makes** | What to make after each recording, how many screenshots to keep, the length of the invite, and the sections of the KT document |
+| **Speech** | Faster or more accurate, the language, and names to listen for. With a graphics card you can use whisper.cpp |
+| **Phone and Drive** | The Drive folder, starting by itself, copying back, and how often to look |
+| **Look** | Light, dark or the same as the PC, animations, and **Stop** |
 
-| Section | Setting | What it does |
-|---|---|---|
-| **AI models** | How to connect AI | **Ollama**, **vLLM / OpenAI-compatible** or **Claude (cloud)** |
-| | Address, API key | Server address. Keys are encrypted with Windows and never shown again |
-| | Writer, Assistant, Vision | Which model does what. **Test** checks each one |
-| | How hard the writer thinks | Quick, Balanced or Thorough |
-| | Longest input the models take | 32K, 64K or 128K. Longer sessions are condensed in parts first |
-| **Phone & Google Drive** | Pocket Scribe folder on this PC | Found by itself, or paste it and **Save folder** |
-| | Start processing it by itself | Auto-process new phone recordings |
-| | Check for new recordings every | 30 s, 1 min or 5 min |
-| | Copy them to Pocket Scribe › Outputs in Drive | Puts the outputs back in Drive when a session is ready |
-| **Automatic outputs** | Write the KT document, Draft a follow-up meeting invite | Run these after the summary, or leave them for you to start |
-| | Invite length | 15, 30, 45 or 60 minutes |
-| | Leave webcam shots out of the Claude bundle | On by default |
-| **Screenshots** | How many to keep | Fewer, Normal or More |
-| | At most, per session | 60, 150 or 300 |
-| | Describe each screenshot | Uses the Vision model |
-| **Speech to text** | Engine | **faster-whisper** on the CPU, or **whisper.cpp** with a GPU build (set its exe and model paths) |
-| | Model, Accuracy, Language | large-v3-turbo by default. Pick the language if you know it |
-| | Words it should know | Product and server names Whisper should spell right |
-| | CPU threads | 0 uses all cores |
-| **Templates** | KT document outline | The sections the Writer follows. **Reset** restores the default |
-| | Meeting invite instructions | How the invite is drafted |
-| | Brief for Claude | The top of `BRIEF.md`. `{goal}` is replaced by what you type on the Claude bundle tab |
-| **Appearance** | Theme | Same as Windows, Light or Dark |
-| | Animations | Turn off for a still page |
-| | Quit Pocket Scribe | Stops the app in the background. Open it again from the desktop shortcut |
+![What it makes](images/settings-made.webp)
+![Speech](images/settings-speech.webp)
+![Look](images/settings-look.webp)
+
+It also works in a small window or on a tablet:
+
+<img src="images/small-window.webp" width="300" alt="Pocket Scribe in a narrow window">
 
 ## Troubleshooting
 
 | What you see | What to do |
 |---|---|
-| Pill says **AI OFFLINE** | Start Ollama or your vLLM server. Check the address in Settings › AI models and click **Test & load models** |
-| Pill says **PICK MODELS** | A role has no model. Pick one in Settings › AI models |
-| Phone strip says **NO DRIVE** | Install and sign in to Google Drive for desktop. Paste `G:\My Drive\Pocket Scribe` in Settings › Phone & Google Drive and click **Save folder** |
-| A phone recording doesn't appear | On the phone, check **Recordings** shows **ON DRIVE**. If it says **ON PHONE**, connect Drive or turn off **Back up on Wi-Fi only**. On the PC, check Drive for desktop has finished syncing |
-| Card stays **SYNCING** | The file is still arriving. Large videos take a while on a slow upload |
-| Phone can't connect to Drive | Check the Drive API is on, your account is a test user, the scope is `drive.file`, and the Android client has package `com.example.voicecam` and the SHA-1 from **Settings › Help › Google connection help** |
-| Recording stops when the screen is off | Phone **Settings › Recording tips › Phone battery settings**, allow unrestricted battery use |
-| Card shows **STOPPED** | Open it and click **Resume**. If a **CHECK** banner says a model step failed, fix the model and click **Try again** |
-| Product names are spelled wrong | Add them to **Words it should know**, then **Find & replace** in this session |
-| Too many or too few screenshots | Screenshots tab, pick **Fewer** or **More**, then **Find again** |
-| The KT document takes a while to start | Large models load first; the status line shows it's thinking |
-| Video doesn't play | The transcript and outputs still work. MP4 (H.264) plays everywhere |
-| The app won't open | Run `start.bat` to see errors, and check `data\server.log` |
-| Start over | Quit the app and delete the `data` folder |
+| **AI not answering** at the top | The AI you chose doesn't answer. Start Ollama or your model server, or choose another in **Settings › AI**. Recordings that stopped for this carry on by themselves when a local AI is back |
+| "Can't find its Google Drive folder" | Start Google Drive for desktop and sign in. Or paste the folder in **Settings › Phone and Drive** |
+| A phone recording doesn't appear | Look at **Recordings** on the phone. If it hasn't reached Drive, connect Drive or allow mobile data. On the PC, check that Google Drive has finished syncing |
+| The phone can't connect to Drive | The Drive API must be on, your account a test user, and the Android client must have package `com.example.voicecam` and the SHA-1 from **Settings › Help** on the phone |
+| The phone stops recording with the screen off | Allow unrestricted battery use, in the phone app's **Settings › Recording tips** |
+| Names are spelled wrong | Add them in **Settings › Speech**, and use **Replace** in this recording |
+| Too few or too many screenshots | **Find more** in Screenshots, or change **Screenshots to keep** in **Settings › What it makes** |
+| Nobody else can be heard when you record the screen | Turn on **Also share system audio** when the browser asks. Not every browser has it; Chrome and Edge do |
+| The video doesn't play | Some file types don't play in a browser. The transcript and documents still work |
+| The app doesn't open | Run `start.bat` to see the message, or look in `data\server.log` |
 
-**Where things are kept.** On the PC, everything is in `data\` next to the app: `data\sessions\<id>\` per session, `data\settings.json` for settings and `data\models\` for Whisper. In Drive, recordings are in **My Drive › Pocket Scribe** and outputs in **Pocket Scribe › Outputs**.
+**Where things are.** On the PC everything is in the folder `data` beside the app. In Google Drive, recordings are in **Pocket Scribe** and results in **Pocket Scribe › Outputs**.

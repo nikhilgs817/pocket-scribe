@@ -23,9 +23,39 @@ jobs:
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q tests
 
+  # A clean Windows PC: run the setup a person would run, start the app from it, and look at the page.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Setup
+        shell: cmd
+        run: call "Setup Pocket Scribe Desktop.bat" hub
+      - name: Start it and open the page
+        shell: pwsh
+        run: |
+          if (-not (Select-String -Path setup_status.txt -Pattern '^DONE' -Quiet)) { Get-Content setup_status.txt; exit 1 }
+          Start-Process .venv\Scripts\python.exe -ArgumentList 'run.py','--no-browser' -RedirectStandardError err.txt
+          $ok = $false
+          foreach ($i in 1..60) {
+            try { $v = Invoke-RestMethod http://127.0.0.1:8766/api/version; $ok = $true; break } catch { Start-Sleep 1 }
+          }
+          Get-Content err.txt
+          if (-not $ok) { exit 1 }
+          "Version $($v.version)"
+          if ((Invoke-WebRequest http://127.0.0.1:8766/).Content -notmatch 'Pocket Scribe') { exit 1 }
+      - name: Tests on Windows
+        shell: pwsh
+        run: |
+          .venv\Scripts\python.exe -m pip install -q pytest
+          .venv\Scripts\python.exe -m pytest -q tests
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

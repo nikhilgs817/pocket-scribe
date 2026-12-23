@@ -1,0 +1,735 @@
+[
+ {
+  "id": "pat",
+  "title": "Patch window handover",
+  "days": 0.1,
+  "from": "pc",
+  "length": 352,
+  "audio": false,
+  "frames": [
+   {
+    "id": "F0002",
+    "picture": "call",
+    "t": 1,
+    "caption": "Video call, no screen shared",
+    "kind": "webcam",
+    "hidden": true,
+    "manual": false
+   },
+   {
+    "id": "F0001",
+    "picture": "pat",
+    "t": 40,
+    "caption": "What would change on ring 1",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   }
+  ],
+  "segments": [
+   {
+    "id": 0,
+    "start": 0,
+    "end": 18,
+    "text": "Okay, quick handover for tonight's patch window."
+   },
+   {
+    "id": 1,
+    "start": 18,
+    "end": 40,
+    "text": "There are two rings. Ring 1 is the three app servers, ring 2 is everything else."
+   },
+   {
+    "id": 2,
+    "start": 40,
+    "end": 65,
+    "text": "First a dry run with check. It tells you what would change and changes nothing."
+   },
+   {
+    "id": 3,
+    "start": 65,
+    "end": 98,
+    "text": "app-03 is the only one that wants a reboot, so do that one last."
+   },
+   {
+    "id": 4,
+    "start": 98,
+    "end": 135,
+    "text": "If anything in the dry run surprises you, stop and call me."
+   },
+   {
+    "id": 5,
+    "start": 135,
+    "end": 170,
+    "text": "Then the same command without check. It takes about ten minutes."
+   },
+   {
+    "id": 6,
+    "start": 170,
+    "end": 210,
+    "text": "Wait an hour after ring 1. If nobody complains, start ring 2."
+   },
+   {
+    "id": 7,
+    "start": 210,
+    "end": 260,
+    "text": "The rollback is the snapshot from six o'clock."
+   },
+   {
+    "id": 8,
+    "start": 260,
+    "end": 352,
+    "text": "Write the end time in the ticket, and you're done."
+   }
+  ],
+  "summary": {
+   "title": "Patch window handover",
+   "summary": "Ring 1 is patched first with a dry run, then for real. app-03 needs a reboot, so it goes last.",
+   "key_points": [
+    "The dry run shows that only app-03 needs a reboot [00:40]",
+    "Wait an hour after ring 1 before starting ring 2 [02:15]"
+   ],
+   "chapters": [
+    {
+     "start": "00:00",
+     "title": "Introductions",
+     "summary": "Who is on the call"
+    },
+    {
+     "start": "00:40",
+     "title": "Dry run",
+     "summary": "What would change on ring 1"
+    },
+    {
+     "start": "02:15",
+     "title": "The real run",
+     "summary": "Ring 1, then wait an hour"
+    }
+   ],
+   "action_items": [],
+   "open_questions": []
+  },
+  "document": "# Patch window handover\n\n## Patch ring 1\n\n1. Dry run with `--check` and read what would change [00:40].\n2. Run it for real [02:15].\n3. Reboot `app-03` last.\n4. Wait an hour, then start ring 2.\n\n![The dry run on ring 1](frame:F0001)\n",
+  "goal": "",
+  "invite": null,
+  "answers": [
+   [
+    "Which server needs a reboot?",
+    "Only `app-03`, so do it last [01:05]."
+   ]
+  ]
+ },
+ {
+  "id": "tls",
+  "title": "TLS certificate renewal KT",
+  "days": 0.3,
+  "from": "phone",
+  "length": 352,
+  "audio": false,
+  "frames": [
+   {
+    "id": "F0001",
+    "picture": "call",
+    "t": 2,
+    "caption": "Video call, no screen shared",
+    "kind": "webcam",
+    "hidden": true,
+    "manual": false
+   },
+   {
+    "id": "F0002",
+    "picture": "inv",
+    "t": 25,
+    "caption": "Inventory: api.example.internal has 18 days left",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   },
+   {
+    "id": "F0003",
+    "picture": "ssl",
+    "t": 79,
+    "caption": "Dates and three names on web-prod-02",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   },
+   {
+    "id": "F0004",
+    "picture": "ngx",
+    "t": 151,
+    "caption": "nginx -t passes, reload, new end date, health check 200",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   },
+   {
+    "id": "F0005",
+    "picture": "iis",
+    "t": 215,
+    "caption": "Import the PFX, bind the thumbprint, iisreset /noforce",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   },
+   {
+    "id": "F0006",
+    "picture": "gra",
+    "t": 289,
+    "caption": "Dashboard: soonest expiry 18 days, 24 of 24 checks passing",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   }
+  ],
+  "segments": [
+   {
+    "id": 0,
+    "start": 0,
+    "end": 9,
+    "text": "Thanks for joining. This is the handover for certificate renewals, because I'm moving teams in January."
+   },
+   {
+    "id": 1,
+    "start": 9,
+    "end": 24,
+    "text": "Meera is here from platform, and Dev is the one who'll be on call for these."
+   },
+   {
+    "id": 2,
+    "start": 24,
+    "end": 34,
+    "text": "So this page is the inventory. Every production certificate is on it, sorted by what expires next."
+   },
+   {
+    "id": 3,
+    "start": 34,
+    "end": 55,
+    "text": "The top one, api.example.internal, has 18 days left. That's the next one you'll do."
+   },
+   {
+    "id": 4,
+    "start": 55,
+    "end": 78,
+    "text": "Most come from our internal CA. The portal one is DigiCert, and it sits on the F5, so it's different."
+   },
+   {
+    "id": 5,
+    "start": 78,
+    "end": 91,
+    "text": "Before you touch anything, look at what's really being served. I'm on web-prod-02."
+   },
+   {
+    "id": 6,
+    "start": 91,
+    "end": 104,
+    "text": "openssl x509 with subject and dates. It says the 14th of December, which matches the page."
+   },
+   {
+    "id": 7,
+    "start": 104,
+    "end": 126,
+    "text": "Now the names. There are three, and the new request has to keep all three, or the load balancer health checks fail."
+   },
+   {
+    "id": 8,
+    "start": 126,
+    "end": 142,
+    "text": "The nginx config points at these two files, so we'll keep the same names and swap the contents."
+   },
+   {
+    "id": 9,
+    "start": 142,
+    "end": 150,
+    "text": "I'll send you the link for the CA portal. Raise the request about a week before it expires."
+   },
+   {
+    "id": 10,
+    "start": 150,
+    "end": 166,
+    "text": "Right, the new certificate and key are here. Copy them over the old ones."
+   },
+   {
+    "id": 11,
+    "start": 166,
+    "end": 184,
+    "text": "Then always nginx -t first. If that's happy, reload. Reload, never restart, or you drop connections."
+   },
+   {
+    "id": 12,
+    "start": 184,
+    "end": 198,
+    "text": "And check from outside with s_client. The new date is there, and the health page says 200."
+   },
+   {
+    "id": 13,
+    "start": 198,
+    "end": 214,
+    "text": "Only then do the second server. One at a time, always."
+   },
+   {
+    "id": 14,
+    "start": 214,
+    "end": 232,
+    "text": "IIS is a bit different. We're on iis-app-03, in PowerShell as administrator."
+   },
+   {
+    "id": 15,
+    "start": 232,
+    "end": 254,
+    "text": "Import the PFX into the machine store. That gives you a thumbprint."
+   },
+   {
+    "id": 16,
+    "start": 254,
+    "end": 288,
+    "text": "Bind the thumbprint to the Reports site, then iisreset with noforce. Do that after six in the evening."
+   },
+   {
+    "id": 17,
+    "start": 288,
+    "end": 302,
+    "text": "This is the dashboard. The big number is the soonest expiry, so 18 today."
+   },
+   {
+    "id": 18,
+    "start": 302,
+    "end": 320,
+    "text": "It warns the channel at 21 days, and pages on-call at 7."
+   },
+   {
+    "id": 19,
+    "start": 320,
+    "end": 338,
+    "text": "Portal isn't on here yet. Meera, could you add it? Sure, I'll do it this week."
+   },
+   {
+    "id": 20,
+    "start": 338,
+    "end": 346,
+    "text": "One thing I don't know is whether the F5 one needs a change request this year."
+   },
+   {
+    "id": 21,
+    "start": 346,
+    "end": 352,
+    "text": "That's everything. Thanks, all."
+   }
+  ],
+  "summary": {
+   "title": "TLS certificate renewal KT",
+   "summary": "Arjun from the server team walked through renewing the production TLS certificates: finding what expires next in the inventory, checking the live certificate with openssl, swapping the files on the nginx servers one at a time, renewing the IIS certificate with PowerShell, and the alert that warns at 21 days.",
+   "key_points": [
+    "`api.example.internal` expires on 14 December (18 days) and is next to renew [00:34]",
+    "The new request must keep all three names, or the load balancer health checks fail [01:44]",
+    "Always run `nginx -t` before the reload, and never restart [02:46]",
+    "Renew one server at a time and check it before the next [03:18]",
+    "On IIS, import the file, bind the new thumbprint, then `iisreset /noforce` after 18:00 [04:14]",
+    "The alert fires at 21 days and pages the on-call person at 7 days [05:02]"
+   ],
+   "chapters": [
+    {
+     "start": "00:00",
+     "title": "Introductions",
+     "summary": "Who is on the call and what it covers"
+    },
+    {
+     "start": "00:24",
+     "title": "Certificate inventory",
+     "summary": "What expires next and who owns it"
+    },
+    {
+     "start": "01:18",
+     "title": "Checking the live certificate",
+     "summary": "Dates and names on web-prod-02"
+    },
+    {
+     "start": "02:30",
+     "title": "Renewing on nginx",
+     "summary": "Copy, test, reload, check, one at a time"
+    },
+    {
+     "start": "03:34",
+     "title": "Renewing on IIS",
+     "summary": "PowerShell import, binding and reset"
+    },
+    {
+     "start": "04:48",
+     "title": "The expiry alert",
+     "summary": "The dashboard and who gets paged"
+    }
+   ],
+   "action_items": [
+    "Arjun sends the link to the internal CA portal [02:22]",
+    "Raise the request for `api.example.internal` a week before it expires [02:22]",
+    "Meera adds `portal.example.com` to the alert [05:20]"
+   ],
+   "open_questions": [
+    "Does `portal.example.com` on the F5 need a change request this year? [05:38]",
+    "Who approves requests in the internal CA portal?"
+   ]
+  },
+  "document": "# TLS certificate renewal KT\n\n## Overview\n\nProduction TLS certificates come from the **Internal CA G2**. Two are different: `portal.example.com` (DigiCert, on the F5) and `*.svc.example.internal` (cert-manager, renews by itself) [00:55].\n\n| Certificate | Servers | How it is renewed |\n|---|---|---|\n| api.example.internal | web-prod-01, web-prod-02 (nginx) | Section 3 |\n| reports.example.internal | iis-app-03 (IIS) | Section 4 |\n| portal.example.com | lb-prod (F5) | Security team |\n\n![The inventory, sorted by what expires next](frame:F0002)\n\n## Before you start\n\n1. Open the inventory and take the certificate with the fewest days left [00:34].\n2. Check what the server really serves [01:31]:\n`openssl x509 -in /etc/nginx/ssl/api.crt -noout -subject -dates`\n3. Write down every name on it. The new request needs the same three, or the load balancer health checks fail [01:44].\n4. Raise the request in the CA portal a week before it expires [02:22].\n\n![Dates and names of the live certificate on web-prod-02](frame:F0003)\n\n## Renew on nginx\n\nDo one server from start to finish before you touch the next [03:18].\n\n1. Copy the new certificate and key over the old files.\n2. Test the configuration: `nginx -t`. Stop here if it fails.\n3. Reload with `systemctl reload nginx`. Never restart, because that drops connections [02:46].\n4. Check from outside with `openssl s_client` and open `/health` [03:04].\n\n**To go back:** copy the old pair in again, run `nginx -t` and reload.\n\n![Test, reload and the new end date](frame:F0004)\n\n## Renew on IIS\n\nDo this after 18:00, because the reset closes open sessions [04:14].\n\n1. Import the PFX into the machine store. It returns a thumbprint [03:52].\n2. Bind that thumbprint to the **Reports** site.\n3. Run `iisreset /noforce`.\n\n![PowerShell on iis-app-03](frame:F0005)\n\n## The expiry alert\n\nThe dashboard shows the soonest expiry. It warns the channel at **21 days** and pages on-call at **7 days** [05:02].\n\n![The dashboard on the day of the call](frame:F0006)\n\n## Still open\n\n- Does `portal.example.com` need a change request this year? [05:38]\n- Who approves requests in the internal CA portal?\n",
+  "goal": "A script that renews the nginx certificate the way Arjun showed, one server at a time, with a dry run and a way back.",
+  "invite": {
+   "subject": "Follow-up: first TLS renewal together",
+   "body": "Hi all,\n\nThanks for the handover. Let's do the first renewal together, so the steps are clear before Arjun moves teams.\n\n1. Raise the request for api.example.internal (10 min)\n2. Walk through the nginx steps on web-prod-01 (10 min)\n3. Decide on the F5 certificate and who approves requests (10 min)\n\nThe KT document is attached.",
+   "attendees": [
+    "Arjun",
+    "Meera",
+    "Dev"
+   ],
+   "prepare": [
+    "Arjun: the CA portal link",
+    "Dev: sudo on web-prod-01",
+    "Meera: the alert for portal.example.com"
+   ],
+   "duration_minutes": 30,
+   "time": "10:00"
+  },
+  "answers": [
+   [
+    "Walk me through the nginx steps",
+    "Do one server at a time [03:18]:\n\n1. Copy the new certificate and key over the old files [02:30].\n2. Run `nginx -t` [02:46].\n3. Reload, never restart [02:46].\n4. Check the date with `openssl s_client` and open the health page [03:04]."
+   ],
+   [
+    "What could go wrong?",
+    "- A request that misses one of the **three names** makes the load balancer health checks fail [01:44].\n- A restart instead of a reload drops connections [02:46].\n- Resetting IIS before 18:00 closes open sessions [04:14]."
+   ],
+   [
+    "What was left unclear?",
+    "Two things. Nobody knew whether the F5 certificate needs a change request this year [05:38], and nobody said who approves requests in the CA portal."
+   ]
+  ]
+ },
+ {
+  "id": "fw",
+  "title": "Firewall change review",
+  "days": 0.2,
+  "from": "phone",
+  "length": 2712,
+  "audio": false,
+  "frames": [
+   {
+    "id": "F0002",
+    "picture": "call",
+    "t": 1,
+    "caption": "Video call, no screen shared",
+    "kind": "webcam",
+    "hidden": true,
+    "manual": false
+   },
+   {
+    "id": "F0001",
+    "picture": "net",
+    "t": 312,
+    "caption": "Build network to artifact server",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   }
+  ],
+  "segments": [
+   {
+    "id": 0,
+    "start": 0,
+    "end": 312,
+    "text": "Morning. One change to review today."
+   },
+   {
+    "id": 1,
+    "start": 312,
+    "end": 1900,
+    "text": "The build network needs port 8443 to the artifact server. Everything else stays closed."
+   },
+   {
+    "id": 2,
+    "start": 1900,
+    "end": 2712,
+    "text": "Approved. We'll make the change on Thursday."
+   }
+  ],
+  "summary": {
+   "title": "Firewall change review",
+   "summary": "The review covered one rule: letting the build network reach the artifact server on port 8443.",
+   "key_points": [
+    "One rule changes: port 8443 from the build network to the artifact server [05:12]"
+   ],
+   "chapters": [
+    {
+     "start": "00:00",
+     "title": "Introductions",
+     "summary": "Who is on the call"
+    },
+    {
+     "start": "05:12",
+     "title": "The rule",
+     "summary": "Build network to artifact server"
+    }
+   ],
+   "action_items": [],
+   "open_questions": []
+  },
+  "document": "# Firewall change review\n\n## The change\n\nAllow port 8443 from the build network to the artifact server [05:12].\n\n![The rule before and after](frame:F0001)\n",
+  "goal": "",
+  "invite": null,
+  "answers": [
+   [
+    "What changes?",
+    "Port 8443 opens from the build network to the artifact server [05:12]."
+   ]
+  ]
+ },
+ {
+  "id": "bak",
+  "title": "Backup restore drill",
+  "days": 1.7,
+  "from": "phone",
+  "length": 1284,
+  "audio": false,
+  "frames": [
+   {
+    "id": "F0002",
+    "picture": "call",
+    "t": 1,
+    "caption": "Video call, no screen shared",
+    "kind": "webcam",
+    "hidden": true,
+    "manual": false
+   },
+   {
+    "id": "F0001",
+    "picture": "jen",
+    "t": 390,
+    "caption": "From last night's copy",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   }
+  ],
+  "segments": [
+   {
+    "id": 0,
+    "start": 0,
+    "end": 390,
+    "text": "Today we find out whether the backups work."
+   },
+   {
+    "id": 1,
+    "start": 390,
+    "end": 1210,
+    "text": "Restoring now. Last time it took 22 minutes."
+   },
+   {
+    "id": 2,
+    "start": 1210,
+    "end": 1284,
+    "text": "And it's back. Same as before."
+   }
+  ],
+  "summary": {
+   "title": "Backup restore drill",
+   "summary": "The team restored the build server from last night's backup in 22 minutes.",
+   "key_points": [
+    "The restore took 22 minutes [06:30]"
+   ],
+   "chapters": [
+    {
+     "start": "00:00",
+     "title": "Introductions",
+     "summary": "Who is on the call"
+    },
+    {
+     "start": "06:30",
+     "title": "The restore",
+     "summary": "From last night's copy"
+    }
+   ],
+   "action_items": [],
+   "open_questions": []
+  },
+  "document": "# Backup restore drill\n\n## Restore the server\n\n1. Pick last night's copy.\n2. Restore to the new disk [06:30].\n3. Start the service and check its log.\n",
+  "goal": "",
+  "invite": null,
+  "answers": [
+   [
+    "How long did it take?",
+    "22 minutes [06:30]."
+   ]
+  ]
+ },
+ {
+  "id": "jen",
+  "title": "Jenkins build agent rebuild, second session with the networking team",
+  "days": 1.4,
+  "from": "phone",
+  "length": 1508,
+  "audio": false,
+  "frames": [
+   {
+    "id": "F0003",
+    "picture": "call",
+    "t": 1,
+    "caption": "Video call, no screen shared",
+    "kind": "webcam",
+    "hidden": true,
+    "manual": false
+   },
+   {
+    "id": "F0001",
+    "picture": "jen",
+    "t": 190,
+    "caption": "Format, mount and hand over to jenkins",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   },
+   {
+    "id": "F0002",
+    "picture": "net",
+    "t": 706,
+    "caption": "Policy 41 refuses port 8443, then allows it",
+    "kind": "screen",
+    "hidden": false,
+    "manual": false
+   }
+  ],
+  "segments": [
+   {
+    "id": 0,
+    "start": 0,
+    "end": 190,
+    "text": "This is part two. Last week we got as far as the disk filling up."
+   },
+   {
+    "id": 1,
+    "start": 190,
+    "end": 705,
+    "text": "So stop the agent, format the new disk, and mount it where the workspace was."
+   },
+   {
+    "id": 2,
+    "start": 705,
+    "end": 842,
+    "text": "Here it is. Policy 41, port 8443, action deny. That's why uploads failed."
+   },
+   {
+    "id": 3,
+    "start": 842,
+    "end": 1508,
+    "text": "Let's do build-05 the same way on Thursday."
+   }
+  ],
+  "summary": {
+   "title": "Jenkins build agent rebuild, second session with the networking team",
+   "summary": "The agent build-04 was rebuilt with its workspace on a new disk, and the firewall rule that blocked the artifact server was found and fixed.",
+   "key_points": [
+    "The workspace now lives on its own disk, so logs can no longer fill it [03:10]",
+    "Port 8443 to the artifact server was refused by policy 41 [11:45]"
+   ],
+   "chapters": [
+    {
+     "start": "00:00",
+     "title": "Introductions",
+     "summary": "Who is on the call"
+    },
+    {
+     "start": "03:10",
+     "title": "New disk for the workspace",
+     "summary": "Format, mount and hand over to jenkins"
+    },
+    {
+     "start": "11:45",
+     "title": "The blocked port",
+     "summary": "Policy 41 refused port 8443"
+    }
+   ],
+   "action_items": [
+    "Move build-05 the same way on Thursday [14:02]"
+   ],
+   "open_questions": []
+  },
+  "document": "# Jenkins build agent rebuild, second session with the networking team\n\n## Rebuild an agent\n\n1. Stop the agent [03:10].\n2. Format the new disk and mount it at `/var/lib/jenkins`.\n3. Give the folder back to the `jenkins` user.\n4. Start the agent and look for **Connected** in its log.\n\n![The agent starting on the new disk](frame:F0001)\n\n## Open the port\n\nThe build network needs port 8443 to the artifact server. The rule is **build-to-artifacts**, policy 41 [11:45].\n\n![The rule before and after](frame:F0002)\n",
+  "goal": "",
+  "invite": null,
+  "answers": [
+   [
+    "Why did uploads fail?",
+    "A firewall rule, policy 41, refused port 8443 from the build network to the artifact server [11:45]."
+   ]
+  ]
+ },
+ {
+  "id": "ven",
+  "title": "Storage quote call",
+  "days": 2.6,
+  "from": "pc",
+  "length": 1130,
+  "audio": true,
+  "frames": [],
+  "segments": [
+   {
+    "id": 0,
+    "start": 0,
+    "end": 260,
+    "text": "Thanks for making time. I'll go through the quote line by line."
+   },
+   {
+    "id": 1,
+    "start": 260,
+    "end": 725,
+    "text": "So that's 200 terabytes usable, two controllers, and three years of support."
+   },
+   {
+    "id": 2,
+    "start": 725,
+    "end": 1000,
+    "text": "From the day you order, it's six weeks to your door."
+   },
+   {
+    "id": 3,
+    "start": 1000,
+    "end": 1130,
+    "text": "I'd have to check whether the support price is fixed for all three years."
+   }
+  ],
+  "summary": {
+   "title": "Storage quote call",
+   "summary": "The vendor went through a quote for 200 TB of storage, with delivery in six weeks and support for three years.",
+   "key_points": [
+    "The quote covers 200 TB, two controllers and three years of support [04:20]",
+    "Delivery is six weeks after the order [12:05]"
+   ],
+   "chapters": [
+    {
+     "start": "00:00",
+     "title": "Introductions",
+     "summary": "Who is on the call"
+    },
+    {
+     "start": "04:20",
+     "title": "What is in the quote",
+     "summary": "200 TB, two controllers, three years"
+    },
+    {
+     "start": "12:05",
+     "title": "Delivery",
+     "summary": "Six weeks after the order"
+    }
+   ],
+   "action_items": [],
+   "open_questions": [
+    "Is the support price fixed for three years? [16:40]"
+   ]
+  },
+  "document": "# Storage quote call\n\n## The quote\n\nIt covers **200 TB**, two controllers and three years of support [04:20]. Delivery is six weeks after the order [12:05].\n\n## Still open\n\n- Is the support price fixed for three years? [16:40]\n",
+  "goal": "",
+  "invite": null,
+  "answers": [
+   [
+    "When would it arrive?",
+    "Six weeks after the order [12:05]."
+   ]
+  ]
+ }
+]
