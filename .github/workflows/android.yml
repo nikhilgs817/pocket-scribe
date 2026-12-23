@@ -45,3 +45,37 @@ jobs:
             pocket-scribe/pictures
             pocket-scribe/app/build/reports/androidTests
             pocket-scribe/app/build/outputs/apk/debug/app-debug.apk
+
+  # Delete docs/images/phone-*.webp in a pull request, and this puts fresh ones in it.
+  pictures:
+    needs: phone
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.head_ref }}
+      - id: want
+        run: ls docs/images/phone-*.webp >/dev/null 2>&1 || echo "yes=1" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.want.outputs.yes
+        with: { name: phone, path: phone }
+      - name: Put them in the guide
+        if: steps.want.outputs.yes
+        run: |
+          pip install -q pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for file in sorted(Path("phone/pictures").rglob("*.png")):
+              picture = Image.open(file).convert("RGB")
+              picture.thumbnail((720, 1700))
+              picture.save(f"docs/images/phone-{file.stem}.webp", quality=84, method=6)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/images && git commit -m "docs: new pictures of the phone app" && git push origin "HEAD:$BRANCH"

@@ -44,31 +44,35 @@ A new recording waits for **Process it**, so you can set the language, how many 
 
 ## On the phone
 
-The phone app has one screen for recording, plus **Recordings** and **Settings**. It follows your phone's light or dark mode, or the choice you make in **Settings › Appearance**.
+The phone has one job: record, and send it to the PC.
 
-| Part | What it does |
+| Ready | Recording | Naming it | Sent |
+|---|---|---|---|
+| ![Ready](images/phone-ready.webp) | ![Recording](images/phone-recording.webp) | ![Naming](images/phone-name.webp) | ![Sent](images/phone-sent.webp) |
+
+1. Choose **Sound**, or **Sound and video** if the camera can see the shared screen.
+2. Press the red button. The waves show that the phone hears you. Then press the power button to turn the screen off; it keeps recording.
+3. Press the button again to stop. You can also stop from the notification.
+4. Say what it was about, and press **Save and send to the PC**. With **Name it later** it is sent with the date as its name, and you can rename it on the PC.
+
+It is saved every two minutes, so a crash loses little. The phone keeps its copy until Drive has confirmed it.
+
+**Recordings** shows what became of each one. Tap it to play or share it.
+
+| ![The list of recordings](images/phone-recordings.webp) | ![One of them opened](images/phone-recordings-open.webp) | ![Settings](images/phone-settings.webp) |
+|---|---|---|
+
+| It says | It means |
 |---|---|
-| **Badge** (top) | **READY**, **● REC** while recording, **WORKING** while saving, **YOUR TURN** when a recording needs a name, **SYNCING** while Drive uploads, **CHECK** if Drive needs attention |
-| **i** | How the phone and the PC work together |
-| **Gear** | Settings |
-| **Audio only / Audio + video** | Audio + video uses the back camera, so you can film a shared screen. Audio only saves space |
-| **Start recording** | Starts. Press the power button to switch the screen off; recording continues. Stop from the app or the notification |
-| **Recordings** | Each recording with a badge: **ON PHONE**, **SYNCING** or **ON DRIVE**. Play or share a copy |
-| **Google Drive** | Opens Settings at the Drive section |
+| **Tap to name it and send it** | It has no name yet |
+| **Waiting to be sent** | It goes when there is Wi-Fi, or any network if you allow that in Settings |
+| **In Google Drive** | The PC hasn't picked it up yet |
+| **The PC is working on it**, **Document ready** | What the PC is doing with it. The phone looks when you open this list |
+| **Stopped on the PC** | Open it there to see why |
 
-**Naming.** When you stop, the phone asks for a name. That name becomes the session title on the PC. Tap **Later** to name it from **Recordings**.
+**Settings** is behind the button at the top of Recordings: Google Drive, sending on Wi-Fi only, keeping copies on the phone, light or dark, and help with the connection.
 
-**Settings on the phone**
-
-| Card | Settings |
-|---|---|
-| Google Drive | Connect or reconnect, backup status, **Try backup now** |
-| Recordings | Local recordings, **Back up on Wi-Fi only**, **Keep phone copies** |
-| Appearance | System, Light or Dark |
-| Recording tips | Screen-off recording, **Phone battery settings** |
-| Help | Phone details, **Google connection help** with the package name and SHA-1 to copy |
-
-Recordings are saved in parts every two minutes, so a crash loses little. The phone keeps its copy until Drive confirms the upload.
+![The camera while recording](images/phone-camera.webp)
 
 ## While it works
 

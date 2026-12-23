@@ -55,10 +55,7 @@ class WalkThroughTest {
         shot("$prefix-recording")
         press("Stop recording"); see("What was this about?")
         shot("$prefix-name")
-        if (name != null) {
-            device.findObject(By.clazz("android.widget.EditText")).text = name
-            device.pressBack(); Thread.sleep(500)
-        }
+        if (name != null) device.findObject(By.clazz("android.widget.EditText")).text = name
         see(if (name != null) "Save and send to the PC" else "Name it later").click()
     }
 
