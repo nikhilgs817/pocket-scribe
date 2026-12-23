@@ -97,7 +97,7 @@ class UploadWorker(context: Context, parameters: WorkerParameters) : Worker(cont
                 val publicMetadata = store.sidecar(item).put("mediaFile", cloudName)
                 sidecar.writeText(publicMetadata.toString(2), Charsets.UTF_8)
                 api.ensureUploaded(sidecar, item.getString("sidecarDriveId"), cloudName.substringBeforeLast('.') + ".json",
-                    "application/json", destination, item.optString("sidecarUploadUrl"), properties) { url ->
+                    "application/json", destination, item.optString("sidecarUploadUrl"), properties, mayHaveChanged = true) { url ->
                     item.put("sidecarUploadUrl", url); store.write(file, item)
                 }
                 item.put("state", "uploaded").put("uploadedAt", Instant.now().toString())

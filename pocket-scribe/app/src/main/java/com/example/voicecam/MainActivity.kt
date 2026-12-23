@@ -1,10 +1,9 @@
 package com.example.voicecam
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.*
+import android.graphics.Paint
 import android.os.*
 import android.view.*
 import android.widget.*
@@ -27,13 +26,24 @@ class MainActivity : ComponentActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val reader = Executors.newSingleThreadExecutor()
     private lateinit var previewView: PreviewView
-    private lateinit var audioPanel: AudioPanel
+    private lateinit var wave: WaveView
+    private lateinit var logo: LogoView
     private lateinit var previewMessage: TextView
+    private lateinit var recBadge: TextView
+    private lateinit var recordingsLink: Button
+    private lateinit var recordPanel: LinearLayout
+    private lateinit var namePanel: LinearLayout
+    private lateinit var sentPanel: LinearLayout
     private lateinit var timer: TextView
-    private lateinit var recordingState: TextView
-    private lateinit var headerBadge: TextView
-    private lateinit var backup: TextView
-    private lateinit var action: Button
+    private lateinit var modes: RadioGroup
+    private lateinit var screenOff: TextView
+    private lateinit var note: TextView
+    private lateinit var action: RecordButton
+    private lateinit var nameInput: EditText
+    private lateinit var nameNote: TextView
+    private lateinit var sentTitle: TextView
+    private lateinit var sentText: TextView
+    private lateinit var sentAction: Button
     private lateinit var audio: RadioButton
     private lateinit var video: RadioButton
     private var provider: ProcessCameraProvider? = null
@@ -48,12 +58,11 @@ class MainActivity : ComponentActivity() {
     private var pendingRead = false
     private var lastRead = 0L
     private var finalSyncState = ""
-    private var pendingName = ""
     private var saving = false
-    private var lastPrompted = ""
-    private var nameDialog: AlertDialog? = null
-    private var nameInput: EditText? = null
+    private var saveFailed = ""
+    /** The recording whose name is being asked for, and the one that was just saved. */
     private var namingSession = ""
+    private var sentSession = ""
     private var restoredName = ""
     private var restoredSession = ""
     private var themeAtCreate = ""
@@ -68,19 +77,24 @@ class MainActivity : ComponentActivity() {
                     val sessions = store.sessions().mapNotNull { file ->
                         runCatching { file to store.read(file) }.getOrNull()
                     }
-                    val latestSaved = sessions.firstOrNull { (_, session) -> session.optString("state") == "saved" }
-                    val syncState = latestSaved?.let { (file, session) ->
-                        runCatching { store.read(java.io.File(file.parentFile, session.getString("finalJournal"))).optString("state") }
+                    val sent = sentSession.takeIf { it.isNotBlank() }?.let { id ->
+                        sessions.firstOrNull { (_, session) -> session.optString("sessionId") == id }
+                    }
+                    val syncState = sent?.let { (file, session) ->
+                        if (session.optString("state") != "saved") session.optString("state")
+                        else runCatching { store.read(java.io.File(file.parentFile, session.getString("finalJournal"))).optString("state") }
                             .getOrDefault("")
                     }.orEmpty()
-                    val unnamed = store.pendingNames().firstOrNull()?.let { store.read(it).getString("sessionId") }.orEmpty()
+                    val waiting = store.pendingNames().firstOrNull()?.let { store.read(it) }
+                    val unnamed = waiting?.optString("sessionId").orEmpty()
+                    val failure = waiting?.takeIf { it.optString("state") == "save_failed" }?.optString("saveError").orEmpty()
                     val inProgress = sessions.any { (_, session) -> session.optString("state") == "finalizing" }
                     main.post {
                         pendingRead = false; lastRead = SystemClock.elapsedRealtime()
-                        finalSyncState = syncState; pendingName = unnamed; saving = inProgress
+                        finalSyncState = syncState; saving = inProgress; saveFailed = failure
                         if (visible) {
+                            if (!RecordingService.active && unnamed.isNotBlank()) askName(unnamed)
                             render()
-                            if (!RecordingService.active && unnamed.isNotBlank() && unnamed != lastPrompted) promptName(unnamed)
                         }
                     }
                 }
@@ -101,96 +115,123 @@ class MainActivity : ComponentActivity() {
         selectedVideo = if (RecordingService.active) RecordingService.isVideo else prefs.getBoolean("videoMode", true)
         SimpleUi.apply(this)
         themeAtCreate = prefs.getString("theme", "system").orEmpty()
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(SimpleUi.PAPER) }
+        sentSession = savedInstanceState?.getString("sentSession").orEmpty()
+        fun d(value: Int) = SimpleUi.dp(this, value)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(SimpleUi.PAPER); clipToPadding = false; clipChildren = false
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom); insets
         }
-        val bar = SimpleUi.header(this, "Pocket Scribe", back = false).apply {
-            setPadding(SimpleUi.dp(this@MainActivity, 20), 0, SimpleUi.dp(this@MainActivity, 16), 0)
-        }
-        headerBadge = SimpleUi.badge(this)
-        bar.addView(headerBadge, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = SimpleUi.dp(this@MainActivity, 10) })
-        val round = SimpleUi.dp(this, 40)
-        bar.addView(SimpleUi.roundButton(this, "i", "How it works") { SimpleUi.showInfo(this) },
-            LinearLayout.LayoutParams(round, round).apply { marginEnd = SimpleUi.dp(this@MainActivity, 8) })
-        bar.addView(SimpleUi.roundButton(this, "⚙", "Settings") { openSettings() }.apply {
-            typeface = Typeface.DEFAULT; textSize = 19f
-        }, LinearLayout.LayoutParams(round, round))
-        root.addView(bar, LinearLayout.LayoutParams(-1, SimpleUi.dp(this, 64)))
-        val top = FrameLayout(this).apply {
-            clipToOutline = true
-            background = SimpleUi.rounded(this@MainActivity, Color.BLACK, 22)
-        }
-        root.addView(top, LinearLayout.LayoutParams(-1, 0, 1f).apply {
-            val side = SimpleUi.dp(this@MainActivity, 16); setMargins(side, 0, side, 0)
-        })
+        val bar = SimpleUi.header(this, "Pocket Scribe", back = false).apply { setPadding(d(16), d(12), d(16), d(12)) }
+        logo = LogoView(this)
+        bar.addView(logo, 0, LinearLayout.LayoutParams(d(40), d(40)).apply { marginEnd = d(12) })
+        recBadge = SimpleUi.text(this, "●  REC", 15f, true).apply { setTextColor(SimpleUi.RED_TEXT) }
+        bar.addView(recBadge, LinearLayout.LayoutParams(-2, d(46)))
+        recBadge.gravity = Gravity.CENTER
+        recordingsLink = SimpleUi.quietButton(this, "Recordings") { startActivity(Intent(this, RecordingsActivity::class.java)) }
+        bar.addView(recordingsLink, LinearLayout.LayoutParams(-2, d(46)))
+        root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+
+        val top = FrameLayout(this).apply { clipToOutline = true; background = SimpleUi.rounded(this@MainActivity, SimpleUi.SUNK, 24) }
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        // lying on its side the phone is wide and low, so the picture and the button sit beside each other
+        val body = if (!landscape) root else LinearLayout(this).also { root.addView(it, LinearLayout.LayoutParams(-1, 0, 1f)) }
+        body.addView(top, if (landscape) LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(d(14), 0, 0, d(14)) }
+            else LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(d(14), 0, d(14), 0) })
         previewView = PreviewView(this).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            scaleType = PreviewView.ScaleType.FIT_CENTER
+            scaleType = PreviewView.ScaleType.FILL_CENTER
         }
         top.addView(previewView, FrameLayout.LayoutParams(-1, -1))
-        audioPanel = AudioPanel(this)
-        top.addView(audioPanel, FrameLayout.LayoutParams(-1, -1))
-        previewMessage = SimpleUi.text(this, "Enable camera preview", 17f).apply {
-            gravity = Gravity.CENTER; setTextColor(Color.WHITE); minHeight = SimpleUi.dp(this@MainActivity, 64)
-            isClickable = true; isFocusable = true
-            setOnClickListener {
-                if (!hasCamera()) previewPermission.launch(Manifest.permission.CAMERA) else configurePreview()
-            }
+        wave = WaveView(this)
+        top.addView(wave, FrameLayout.LayoutParams(-1, -1))
+        previewMessage = SimpleUi.text(this, "Show the camera", 16f, true).apply {
+            gravity = Gravity.CENTER; isClickable = true; isFocusable = true
+            setOnClickListener { if (!hasCamera()) previewPermission.launch(Manifest.permission.CAMERA) else configurePreview() }
         }
         top.addView(previewMessage, FrameLayout.LayoutParams(-1, -1))
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(SimpleUi.dp(this@MainActivity, 24), SimpleUi.dp(this@MainActivity, 12), SimpleUi.dp(this@MainActivity, 24), SimpleUi.dp(this@MainActivity, 12))
+
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipChildren = false }
+        body.addView(scroll, if (landscape) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, -2))
+        val panels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; clipChildren = false; clipToPadding = false
+            setPadding(d(18), d(14), d(18), d(18))
         }
-        scroll.addView(bottom, FrameLayout.LayoutParams(-1, -1))
-        val modes = SimpleUi.segmentGroup(this)
-        audio = RadioButton(this).apply { id = View.generateViewId(); text = "Audio only" }
-        video = RadioButton(this).apply { id = View.generateViewId(); text = "Audio + video" }
+        scroll.addView(panels, FrameLayout.LayoutParams(-1, -2))
+        fun panel() = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false; clipToPadding = false
+        }.also { panels.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+
+        recordPanel = panel()
+        timer = SimpleUi.text(this, "00:00", 46f, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }
+        recordPanel.addView(timer)
+        modes = SimpleUi.segmentGroup(this)
+        audio = RadioButton(this).apply { id = View.generateViewId(); text = "Sound" }
+        video = RadioButton(this).apply { id = View.generateViewId(); text = "Sound and video" }
         listOf(audio, video).forEach {
-            it.textSize = 15f; it.minHeight = SimpleUi.dp(this, 44)
-            SimpleUi.segment(this, it)
-            modes.addView(it, RadioGroup.LayoutParams(0, SimpleUi.dp(this, 44), 1f))
+            it.textSize = 15f; SimpleUi.segment(this, it)
+            modes.addView(it, RadioGroup.LayoutParams(0, d(46), 1f))
         }
-        bottom.addView(modes)
+        recordPanel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(8) })
         modes.check(if (selectedVideo) video.id else audio.id)
         modes.setOnCheckedChangeListener { _, id ->
             selectedVideo = id == video.id; prefs.edit().putBoolean("videoMode", selectedVideo).apply()
             stopIdlePreview(); configurePreview(); render()
         }
-        timer = SimpleUi.text(this, "00:00", 44f, bold = true).apply {
-            gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            fontFeatureSettings = "tnum"; setPadding(0, SimpleUi.dp(this@MainActivity, 10), 0, 0)
+        screenOff = SimpleUi.text(this, "You can turn the screen off.", 16f).apply { gravity = Gravity.CENTER }
+        recordPanel.addView(screenOff, LinearLayout.LayoutParams(-1, d(54)).apply { topMargin = d(8) })
+        action = RecordButton(this).apply { setOnClickListener { if (RecordingService.active) stop() else requestStart() } }
+        recordPanel.addView(action, LinearLayout.LayoutParams(d(92), d(92)).apply { topMargin = d(16); bottomMargin = d(8) })
+        note = SimpleUi.muted(this, "", 14f).apply {
+            gravity = Gravity.CENTER; minHeight = d(48)
+            setOnClickListener { if (driveNeedsYou()) openSettings() }
         }
-        bottom.addView(timer)
-        recordingState = SimpleUi.muted(this, "", 13f).apply {
-            gravity = Gravity.CENTER; minHeight = SimpleUi.dp(this@MainActivity, 24)
-            setPadding(0, 0, 0, SimpleUi.dp(this@MainActivity, 8))
+        recordPanel.addView(note, LinearLayout.LayoutParams(-1, -2))
+
+        namePanel = panel()
+        val question = SimpleUi.text(this, "What was this about?", 20f, true).apply { typeface = SimpleUi.display(this@MainActivity) }
+        namePanel.addView(question, LinearLayout.LayoutParams(-1, -2))
+        nameInput = EditText(this).apply {
+            id = View.generateViewId(); setSingleLine(); textSize = 17f; typeface = SimpleUi.regular(this@MainActivity); setTextColor(SimpleUi.INK)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(100)); setSelectAllOnFocus(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            background = SimpleUi.rounded(this@MainActivity, SimpleUi.SUNK, 14, SimpleUi.LINE); setPadding(d(16), d(14), d(16), d(14))
+            setOnEditorActionListener { _, _, _ -> save(text.toString()); true }
         }
-        bottom.addView(recordingState)
-        action = SimpleUi.primaryButton(this, "Start recording") {
-            when {
-                RecordingService.active -> stop()
-                pendingName.isNotBlank() -> promptName(pendingName)
-                else -> requestStart()
+        question.labelFor = nameInput.id
+        namePanel.addView(nameInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(10) })
+        nameNote = SimpleUi.muted(this, "", 14f)
+        namePanel.addView(nameNote, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(8); bottomMargin = d(14) })
+        namePanel.addView(SimpleUi.primaryButton(this, "Save and send to the PC") { save(nameInput.text.toString()) }, LinearLayout.LayoutParams(-1, -2))
+        namePanel.addView(SimpleUi.link(this, "Name it later") { save(suggestedName) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(4) })
+
+        sentPanel = panel()
+        sentTitle = SimpleUi.text(this, "", 22f, true).apply { gravity = Gravity.CENTER; typeface = SimpleUi.display(this@MainActivity) }
+        sentPanel.addView(sentTitle, LinearLayout.LayoutParams(-1, -2))
+        sentText = SimpleUi.text(this, "", 16f).apply { gravity = Gravity.CENTER }
+        sentPanel.addView(sentText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(6); bottomMargin = d(16) })
+        sentAction = SimpleUi.primaryButton(this, "") {
+            if (driveNeedsYou()) openSettings() else startActivity(Intent(this, RecordingsActivity::class.java))
+        }
+        sentPanel.addView(sentAction, LinearLayout.LayoutParams(-1, -2))
+        sentPanel.addView(SimpleUi.link(this, "Record another") { sentSession = ""; finalSyncState = ""; render() }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(4) })
+        setContentView(root); ViewCompat.requestApplyInsets(root)
+        if (restoredSession.isNotBlank()) askName(restoredSession)
+    }
+    private fun driveNeedsYou() = prefs.getString("account", "").isNullOrBlank() || prefs.getString("backupState", "") == "attention"
+    private fun swap(show: LinearLayout) {
+        for (panel in listOf(recordPanel, namePanel, sentPanel)) {
+            val wanted = panel === show
+            if (wanted == (panel.visibility == View.VISIBLE)) continue
+            panel.visibility = if (wanted) View.VISIBLE else View.GONE
+            if (wanted && SimpleUi.moves()) {
+                panel.alpha = 0f; panel.translationY = SimpleUi.dp(this, 14).toFloat()
+                panel.animate().alpha(1f).translationY(0f).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
             }
         }
-        bottom.addView(action, LinearLayout.LayoutParams(-1, SimpleUi.dp(this, 68)))
-        val links = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, SimpleUi.dp(this@MainActivity, 12), 0, 0) }
-        links.addView(SimpleUi.quietButton(this, "Recordings") {
-            startActivity(Intent(this, RecordingsActivity::class.java))
-        }, LinearLayout.LayoutParams(0, SimpleUi.dp(this, 48), 1f).apply { marginEnd = SimpleUi.dp(this@MainActivity, 10) })
-        links.addView(SimpleUi.quietButton(this, "Google Drive") { openSettings() }, LinearLayout.LayoutParams(0, SimpleUi.dp(this, 48), 1f))
-        bottom.addView(links)
-        backup = SimpleUi.muted(this, "", 13f).apply {
-            gravity = Gravity.CENTER; minHeight = SimpleUi.dp(this@MainActivity, 20)
-            setPadding(0, SimpleUi.dp(this@MainActivity, 10), 0, 0)
-        }
-        bottom.addView(backup)
-        setContentView(root); ViewCompat.requestApplyInsets(root)
     }
     private fun render() {
         val active = RecordingService.active
@@ -199,41 +240,66 @@ class MainActivity : ComponentActivity() {
         if (pendingCommand.isNotEmpty() && SystemClock.elapsedRealtime() - pendingSince > 15_000) pendingCommand = ""
         val stopping = pendingCommand == "stop" || RecordingService.phase == "stopping"
         val preparing = pendingCommand == "start" || RecordingService.phase == "preparing"
-        val elapsed = if (active && RecordingService.sessionStarted > 0) SystemClock.elapsedRealtime() - RecordingService.sessionStarted else RecordingService.lastSessionDuration
-        val sec = elapsed.coerceAtLeast(0) / 1000
-        timer.show(if (sec >= 3600) String.format(Locale.US, "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60) else String.format(Locale.US, "%02d:%02d", sec / 60, sec % 60))
-        action.show(when { stopping -> "Finishing…"; preparing -> "Starting…"; active -> "Stop recording"; saving -> "Saving…"; pendingName.isNotBlank() -> "Name & save"; else -> "Start recording" })
-        action.isEnabled = !stopping && !preparing && !saving
-        audio.isEnabled = !active && pendingCommand.isEmpty(); video.isEnabled = audio.isEnabled
-        recordingState.show(when { stopping -> "Finishing recording"; preparing -> "Getting ready"; active -> "Recording. You can switch the screen off."; saving -> "Saving final copy"; pendingName.isNotBlank() -> "Recording needs a name"; else -> "" })
-        when {
-            active && !stopping -> SimpleUi.setBadge(headerBadge, "● REC", SimpleUi.RED_TEXT)
-            stopping || preparing || saving -> SimpleUi.setBadge(headerBadge, "WORKING", SimpleUi.INFO)
-            pendingName.isNotBlank() -> SimpleUi.setBadge(headerBadge, "YOUR TURN", SimpleUi.WARN)
-            prefs.getString("backupState", "") == "attention" -> SimpleUi.setBadge(headerBadge, "CHECK", SimpleUi.WARN)
-            finalSyncState == "ready" -> SimpleUi.setBadge(headerBadge, "SYNCING", SimpleUi.INFO)
-            else -> SimpleUi.setBadge(headerBadge, "READY", SimpleUi.PASS)
+        val live = active || preparing || stopping
+        val elapsed = when {
+            active && RecordingService.sessionStarted > 0 -> SystemClock.elapsedRealtime() - RecordingService.sessionStarted
+            stopping || namingSession.isNotBlank() -> RecordingService.lastSessionDuration
+            else -> 0L
         }
+        timer.show(clock(elapsed))
+        swap(when { live -> recordPanel; namingSession.isNotBlank() -> namePanel; sentSession.isNotBlank() -> sentPanel; else -> recordPanel })
+        logo.playing = active; wave.postInvalidateOnAnimation()
+        recBadge.visibility = if (live) View.VISIBLE else View.GONE
+        recordingsLink.visibility = if (live) View.GONE else View.VISIBLE
+        modes.visibility = if (live) View.GONE else View.VISIBLE
+        screenOff.visibility = if (live) View.VISIBLE else View.GONE
+        screenOff.show(when { stopping -> "Saving"; preparing && !active -> "Starting"; else -> "You can turn the screen off." })
+        action.recording = active || preparing
+        action.isEnabled = !stopping && !preparing && !(saving && !active)
         val connected = !prefs.getString("account", "").isNullOrBlank()
-        backup.show(when {
-            !connected -> "Connect Drive to send recordings to Pocket Scribe Desktop"
-            prefs.getString("backupState", "") == "attention" -> "Drive sync needs attention"
-            finalSyncState == "uploaded" -> "Uploaded to Drive · Open Pocket Scribe Desktop on your PC"
-            finalSyncState == "ready" -> "Saved on phone · Waiting for Drive sync"
-            else -> "Finished recordings sync automatically"
+        note.show(when {
+            live -> "Saved every two minutes"
+            !connected -> "Connect Google Drive to send recordings to the PC"
+            prefs.getString("backupState", "") == "attention" -> "Google Drive needs you. Recordings are safe on this phone"
+            else -> "Goes to your Google Drive when you stop"
         })
-        audioPanel.visibility = if (selectedVideo) View.GONE else View.VISIBLE
+        val ask = !live && driveNeedsYou()
+        note.isClickable = ask
+        note.paintFlags = if (ask) note.paintFlags or Paint.UNDERLINE_TEXT_FLAG else note.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+        if (namingSession.isNotBlank()) nameNote.show(when {
+            saveFailed.isNotBlank() -> saveFailed
+            RecordingService.lastSessionDuration > 0 -> "${clock(RecordingService.lastSessionDuration)} saved on the phone. You can also rename it on the PC."
+            else -> "Saved on the phone. You can also rename it on the PC."
+        })
+        if (sentSession.isNotBlank()) {
+            val needs = driveNeedsYou()
+            sentTitle.show(when { finalSyncState == "uploaded" -> "Sent to your PC"; finalSyncState == "ready" && !needs -> "On its way to your PC"; finalSyncState == "ready" -> "Saved on this phone"; else -> "Saving" })
+            sentText.show(when {
+                finalSyncState == "uploaded" -> "It starts by itself there. The document comes back to your Drive."
+                finalSyncState == "ready" && !connected -> "Connect Google Drive once, and it goes to the PC."
+                finalSyncState == "ready" && needs -> "Google Drive needs you before it can be sent."
+                finalSyncState == "ready" && prefs.getBoolean("wifiOnly", true) -> "It is sent as soon as there is Wi-Fi. You can close the app."
+                finalSyncState == "ready" -> "You can close the app."
+                else -> "Putting the parts together."
+            })
+            sentAction.show(if (needs) (if (connected) "Look at Google Drive" else "Connect Google Drive") else "See your recordings")
+        }
+        wave.visibility = if (selectedVideo) View.GONE else View.VISIBLE
         previewView.visibility = if (selectedVideo) View.VISIBLE else View.GONE
         if (selectedVideo && active && !RecordingService.previewAvailable) {
-            previewMessage.show("Preview unavailable on this phone"); previewMessage.visibility = View.VISIBLE
+            previewMessage.show("This phone can't show the picture while it records"); previewMessage.visibility = View.VISIBLE
         }
-        audioPanel.invalidate()
         configurePreview()
+    }
+    private fun clock(ms: Long): String {
+        val sec = ms.coerceAtLeast(0) / 1000
+        return if (sec >= 3600) String.format(Locale.US, "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60)
+            else String.format(Locale.US, "%02d:%02d", sec / 60, sec % 60)
     }
     private fun configurePreview() {
         if (!::previewView.isInitialized || !visible) return
         if (!selectedVideo) { stopIdlePreview(); previewMessage.visibility = View.GONE; return }
-        if (!hasCamera()) { previewMessage.show("Enable camera preview"); previewMessage.visibility = View.VISIBLE; return }
+        if (!hasCamera()) { previewMessage.show("Show the camera"); previewMessage.visibility = View.VISIBLE; return }
         if (RecordingService.active || pendingCommand == "start") {
             stopIdlePreview()
             if (!servicePreviewAttached) { RecordingService.attachPreview(previewView.surfaceProvider); servicePreviewAttached = true }
@@ -274,7 +340,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun begin() {
         if (RecordingService.active) return
-        stopIdlePreview(); lastPrompted = ""
+        stopIdlePreview(); sentSession = ""; finalSyncState = ""
         if (selectedVideo) { RecordingService.attachPreview(previewView.surfaceProvider); servicePreviewAttached = true }
         try {
             pendingCommand = "start"; pendingSince = SystemClock.elapsedRealtime()
@@ -283,41 +349,30 @@ class MainActivity : ComponentActivity() {
         render()
     }
     private fun stop() {
-        pendingCommand = "stop"; pendingSince = SystemClock.elapsedRealtime(); lastRead = 0; lastPrompted = ""
+        pendingCommand = "stop"; pendingSince = SystemClock.elapsedRealtime(); lastRead = 0
         startService(Intent(this, RecordingService::class.java).setAction(RecordingService.STOP)); render()
     }
-    private fun promptName(id: String) {
-        if (!visible || nameDialog?.isShowing == true || RecordingService.active) return
-        val session = SegmentStore(this).read(SegmentStore(this).sessionFile(id))
+    private var suggestedName = ""
+    /** Ask in place, under the picture, so nothing covers the screen. */
+    private fun askName(id: String) {
+        if (namingSession == id || RecordingService.active) return
+        val store = SegmentStore(this)
+        val session = runCatching { store.read(store.sessionFile(id)) }.getOrNull() ?: return
         if (session.optString("state") !in listOf("awaiting_name", "save_failed")) return
-        lastPrompted = id; namingSession = id
-        val initial = if (restoredSession == id && restoredName.isNotBlank()) restoredName else session.optString("name").ifBlank {
-            "Recording " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d, HH.mm"))
-        }
-        val input = EditText(this).apply {
-            setSingleLine(); hint = "Recording name"; setText(initial); selectAll()
-            filters = arrayOf(android.text.InputFilter.LengthFilter(100))
-            setPadding(SimpleUi.dp(this@MainActivity, 24), SimpleUi.dp(this@MainActivity, 16), SimpleUi.dp(this@MainActivity, 24), SimpleUi.dp(this@MainActivity, 16))
-        }
-        nameInput = input
-        val dialog = AlertDialog.Builder(this).setTitle("Name recording").setView(input)
-            .setMessage(when {
-                session.optString("state") == "save_failed" -> session.optString("saveError")
-                prefs.getString("account", "").isNullOrBlank() -> "Connect Google Drive to send this recording to Pocket Scribe Desktop."
-                else -> "Saved recordings sync to Pocket Scribe Desktop through Google Drive."
-            })
-            .setPositiveButton("Save", null).setNegativeButton("Later") { _, _ -> namingSession = "" }
-            .setCancelable(false).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val name = input.text.toString().trim()
-                if (name.isBlank()) { input.error = "Enter a name"; return@setOnClickListener }
-                FinalizeWorker.save(this, id, name)
-                saving = true; pendingName = ""; namingSession = ""; restoredSession = ""; restoredName = ""
-                dialog.dismiss(); nameDialog = null; lastRead = 0; render()
-            }
-        }
-        nameDialog = dialog; dialog.show()
+        namingSession = id; sentSession = ""
+        val started = runCatching { java.time.Instant.parse(session.getString("startedAt")).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime() }
+            .getOrDefault(LocalDateTime.now())
+        suggestedName = "Recording " + started.format(DateTimeFormatter.ofPattern("MMM d, HH.mm"))
+        nameInput.setText(if (restoredSession == id && restoredName.isNotBlank()) restoredName else session.optString("name").ifBlank { suggestedName })
+        render()
+    }
+    private fun save(typed: String) {
+        val id = namingSession.ifBlank { return }
+        FinalizeWorker.save(this, id, typed.trim().ifBlank { suggestedName })
+        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(nameInput.windowToken, 0)
+        nameInput.clearFocus()
+        saving = true; namingSession = ""; restoredSession = ""; restoredName = ""; saveFailed = ""
+        sentSession = id; finalSyncState = ""; lastRead = 0; render()
     }
     private fun openSettings() { startActivity(Intent(this, SettingsActivity::class.java)) }
     private fun toast(value: String) { Toast.makeText(this, value, Toast.LENGTH_LONG).show() }
@@ -325,7 +380,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (prefs.getString("theme", "system").orEmpty() != themeAtCreate) { recreate(); return }
         SimpleUi.apply(this); visible = true
-        intent.getStringExtra("nameSession")?.let { lastPrompted = ""; intent.removeExtra("nameSession"); promptName(it) }
+        intent.getStringExtra("nameSession")?.let { intent.removeExtra("nameSession"); namingSession = ""; askName(it) }
         main.removeCallbacks(refresh); refresh.run()
     }
     override fun onPause() {
@@ -334,28 +389,9 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("nameSession", namingSession); outState.putString("nameText", nameInput?.text?.toString())
+        outState.putString("nameSession", namingSession); outState.putString("nameText", nameInput.text.toString())
+        outState.putString("sentSession", sentSession)
         super.onSaveInstanceState(outState)
     }
-    override fun onDestroy() { reader.shutdown(); main.removeCallbacksAndMessages(null); nameDialog?.dismiss(); super.onDestroy() }
-}
-
-private class AudioPanel(context: android.content.Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    init { contentDescription = "Audio level"; setBackgroundColor(Color.rgb(28, 33, 41)) }
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val density = resources.displayMetrics.density
-        val active = RecordingService.active && !RecordingService.isVideo
-        val level = if (active) (RecordingService.audioLevel / 32767f).coerceIn(0f, 1f) else 0f
-        paint.color = if (active) Color.rgb(239, 106, 93) else Color.rgb(139, 150, 168)
-        val bar = 8 * density; val gap = 8 * density
-        for (i in 0..6) {
-            val height = (12 + level * (1f - kotlin.math.abs(i - 3) / 5f) * 100) * density
-            val x = width / 2f + (i - 3) * (bar + gap) - bar / 2
-            canvas.drawRoundRect(x, this.height / 2f - height / 2, x + bar, this.height / 2f + height / 2, bar / 2, bar / 2, paint)
-        }
-        paint.color = Color.WHITE; paint.textSize = 18 * resources.displayMetrics.scaledDensity; paint.textAlign = Paint.Align.CENTER
-        canvas.drawText(if (active) "Recording audio" else "Audio only", width / 2f, height / 2f + 100 * density, paint)
-    }
+    override fun onDestroy() { reader.shutdown(); main.removeCallbacksAndMessages(null); super.onDestroy() }
 }
