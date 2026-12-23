@@ -41,7 +41,9 @@ def _write(path: Path, data):
 
 
 def create(title: str, video_path: str, options: dict, copied: bool, *,
-           staged_source: tuple[Path, str] | None = None, phone_recording_id: str | None = None) -> dict:
+           staged_source: tuple[Path, str] | None = None, phone_recording_id: str | None = None,
+           waiting: str | None = None) -> dict:
+    """waiting: why the recording waits for the person instead of starting by itself."""
     sid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     d = sdir(sid)
     (d / "frames").mkdir(parents=True, exist_ok=True)
@@ -52,7 +54,9 @@ def create(title: str, video_path: str, options: dict, copied: bool, *,
         "video_path": video_path,
         "video_copied": copied,
         "duration": 0,
-        "status": "queued",
+        "status": "waiting" if waiting else "queued",
+        "why": waiting or "",
+        "seen": True,
         "stage": None,
         "progress": 0.0,
         "message": "Waiting to start",
@@ -114,9 +118,70 @@ def list_all() -> list[dict]:
 
 
 def delete(sid: str):
+    """For an upload that never finished. A person's delete goes to the trash instead."""
     d = sdir(sid)
     if d.exists():
         shutil.rmtree(d, ignore_errors=True)
+
+
+# ---- trash -----------------------------------------------------------------
+
+def trash_dir() -> Path:
+    return config.DATA_DIR / "trash"
+
+
+def trash(sid: str):
+    with _lock:
+        update(sid, trashed=time.time())
+        trash_dir().mkdir(parents=True, exist_ok=True)
+        sdir(sid).replace(trash_dir() / sid)
+
+
+def untrash(sid: str) -> dict:
+    src = trash_dir() / sdir(sid).name
+    with _lock:
+        if not (src / "meta.json").exists():
+            raise KeyError(sid)
+        src.replace(sdir(sid))
+        meta = get(sid)
+        meta.pop("trashed", None)
+        _write(sdir(sid) / "meta.json", meta)
+        return meta
+
+
+def trashed() -> list[dict]:
+    if not trash_dir().is_dir():
+        return []
+    rows = [m for d in trash_dir().iterdir() if d.is_dir() and (m := _read(d / "meta.json", None))]
+    return sorted(rows, key=lambda m: m.get("trashed", 0), reverse=True)
+
+
+def purge_trash(older_than_days: float = 0) -> int:
+    """Delete for good. Remembers phone recordings, so a deleted one isn't fetched from Drive again."""
+    limit, gone = time.time() - older_than_days * 86400, 0
+    for m in trashed():
+        if m.get("trashed", 0) <= limit:
+            if m.get("phone_recording_id"):
+                _remember_removed(m["phone_recording_id"])
+            shutil.rmtree(trash_dir() / m["id"], ignore_errors=True)
+            gone += 1
+    return gone
+
+
+def _removed_file() -> Path:
+    return config.DATA_DIR / "phone-removed.json"
+
+
+def _remember_removed(rid: str):
+    with _lock:
+        ids = _read(_removed_file(), [])
+        if rid not in ids:
+            _write(_removed_file(), ids + [rid])
+
+
+def removed_phone_ids() -> set[str]:
+    """Phone recordings the person deleted, here or in the trash."""
+    return set(_read(_removed_file(), [])) | {m["phone_recording_id"] for m in trashed() if m.get("phone_recording_id")}
 
 
 # ---- artifacts -------------------------------------------------------------
@@ -146,12 +211,45 @@ def frames_dir(sid: str) -> Path:
     return sdir(sid) / "frames"
 
 
-def recover_interrupted():
-    """Sessions left 'running' by a crash/restart are marked so the user can resume."""
+def busy(m: dict) -> bool:
+    """Working, or about to: the recording itself or what is written from it."""
+    return m["status"] in ("queued", "running") or m.get("outputs") == "queued" or any(
+        (m.get(k) or {}).get("state") in ("queued", "running") for k in ("runbook", "invite", "drive"))
+
+
+def own_media(m: dict) -> bool:
+    """True if the video is Pocket Scribe's own copy. A file the person added by its path is never deleted."""
+    p = Path(m.get("video_path") or "")
+    return bool(m.get("video_copied")) and p.is_file() and sdir(m["id"]).resolve() in p.resolve().parents
+
+
+def drop_media(sid: str) -> int:
+    m, freed = get(sid), 0
+    if not own_media(m):
+        return 0
+    for p in (Path(m["video_path"]), sdir(sid) / "audio.wav"):
+        if p.is_file():
+            n = p.stat().st_size
+            p.unlink()
+            freed += n
+    update(sid, video_goes=None, video_gone=time.time())
+    return freed
+
+
+def recover_interrupted() -> list[str]:
+    """After a restart, carry on with what was running. A recording that is cut off twice waits for the person instead,
+    so one that crashes the app can't do it forever. Returns the ids to put back in the queue."""
+    again = []
     for m in list_all():
-        changes = {}
+        changes = {"outputs": None} if m.get("outputs") else {}
+        if m["status"] in ("running", "queued") and m.get("cut", 0) < 2:
+            changes.update(status="queued", message="Waiting to start", cut=m.get("cut", 0) + (m["status"] == "running"),
+                           stages={k: ("pending" if v == "running" else v) for k, v in m["stages"].items()})
+            again.append(m["id"])
+            update(m["id"], **changes)
+            continue
         if m["status"] in ("running", "queued"):
-            changes.update(status="error", error="Interrupted (app was closed). Click Resume.",
+            changes.update(status="error", error="Pocket Scribe was closed",
                            message="Interrupted")
             stages = {k: ("pending" if v == "running" else v) for k, v in m["stages"].items()}
             changes["stages"] = stages
@@ -160,3 +258,4 @@ def recover_interrupted():
                 changes[part] = {"state": "error", "error": "Interrupted. Try again."}
         if changes:
             update(m["id"], **changes)
+    return again[::-1]          # oldest first

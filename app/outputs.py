@@ -38,7 +38,7 @@ def make_invite(sid: str, s: dict, source) -> dict:
                         num_ctx=llm.ctx_for(llm.est_tokens(user), 2500, int(s.get("max_context", 65536))),
                         max_tokens=2500, temperature=0.3, fmt=prompts.INVITE_SCHEMA).strip()
     data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
-    data["duration_minutes"] = duration
+    data.update(duration_minutes=duration, day=next_day(), time="10:00")
     store.write_json(sid, "invite.json", data)
     return data
 
@@ -51,17 +51,21 @@ def invite_text(inv: dict) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+def next_day() -> str:
+    """The next working day, the suggestion until the person picks one."""
+    day = dt.date.today() + dt.timedelta(days=1)
+    while day.weekday() >= 5:
+        day += dt.timedelta(days=1)
+    return day.isoformat()
+
+
 def _ics_escape(t: str) -> str:
     return t.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
 def invite_ics(inv: dict, sid: str) -> str:
-    """A calendar file Outlook and Google Calendar can open. The time is a placeholder
-    (next working day, 10:00 local) that the user moves before sending."""
-    day = dt.date.today() + dt.timedelta(days=1)
-    while day.weekday() >= 5:
-        day += dt.timedelta(days=1)
-    start = dt.datetime.combine(day, dt.time(10, 0))
+    """A calendar file Outlook and Google Calendar can open, at the day and time the person chose."""
+    start = dt.datetime.fromisoformat(f"{inv.get('day') or next_day()}T{inv.get('time') or '10:00'}")
     end = start + dt.timedelta(minutes=int(inv.get("duration_minutes") or 30))
     f = "%Y%m%dT%H%M%S"
     body = [

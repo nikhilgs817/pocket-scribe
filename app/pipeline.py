@@ -36,7 +36,7 @@ def current():
 def _worker():
     while True:
         kind, sid, kw = _q.get()
-        if sid in _cancel:
+        if sid in _cancel or not store.get(sid):       # stopped, or moved to the trash while it waited
             _cancel.discard(sid)
             continue
         _current.update(sid=sid, kind=kind)
@@ -153,11 +153,13 @@ def process(sid: str):
         runner("captions", lambda prog: _safe(sid, "Screenshot descriptions",
                                               lambda: captions_stage(sid, s, prog=prog)))
 
-        # ---- summary (non-fatal)
-        runner("summary", lambda prog: _safe(sid, "Summary", lambda: summary_stage(sid, s, prog)))
+        # ---- summary: if the AI doesn't answer, stop here. The transcript is safe and nothing is done twice.
+        runner("summary", lambda prog: summary_stage(sid, s, prog))
 
-        store.update(sid, status="ready", stage=None, progress=1.0, message="Ready")
-        if any(s.get(k) for k in ("auto_kt_doc", "auto_invite", "drive_outputs")):
+        follow = any(s.get(k) for k in ("auto_kt_doc", "auto_invite", "drive_outputs"))
+        store.update(sid, status="ready", stage=None, progress=1.0, message="Ready", seen=False, cut=0,
+                     outputs="queued" if follow else None)
+        if follow:
             enqueue("outputs", sid)
     except InterruptedError:
         _cancel.discard(sid)
@@ -205,7 +207,7 @@ def _jpeg_b64(path, max_w=1280):
 
 
 def captions_stage(sid, s, prog=lambda p: None, force=False):
-    if not s.get("describe_frames") and not force:
+    if llm.provider(s) == "none" or (not s.get("describe_frames") and not force):
         return "skipped"
     model = s.get("vision_model")
     if not model:
@@ -261,6 +263,8 @@ def _source_text(s, sid, model, role, reserve, prog=lambda p: None):
 
 
 def summary_stage(sid, s, prog):
+    if llm.provider(s) == "none":
+        return "skipped"
     model = s.get("assistant_model")
     if not model:
         raise RuntimeError("no assistant model selected in Settings")
@@ -332,15 +336,23 @@ def runbook(sid: str, instructions: str = ""):
             raise RuntimeError("The model returned an empty document.")
         store.write_text(sid, "runbook.md", body + "\n")
         store.update(sid, runbook={"state": "done", "chars": len(body), "phase": "Done", "updated": time.time()})
+        n = body.count("\n## ")
+        _note("doc", sid, f", {n} section{'' if n == 1 else 's'}")
     except InterruptedError:
         _cancel.discard(sid)
         store.update(sid, runbook={"state": "cancelled", "phase": "Cancelled"})
     except Exception as e:
         traceback.print_exc()
         store.update(sid, runbook={"state": "error", "error": str(e), "phase": "Failed"})
+        _note("doc", sid, f": {e}", ok=False)
 
 
 # --------------------------------------------------------------------------- follow-on outputs
+
+def _note(job: str, sid: str, text: str = "", ok: bool = True):
+    from . import hub
+    hub.note(job, (store.get(sid) or {}).get("title", "A recording") + text, ok)
+
 
 def invite(sid: str):
     s = _settings_for(store.get(sid))
@@ -348,9 +360,11 @@ def invite(sid: str):
     try:
         out_mod.make_invite(sid, s, _source_text)
         store.update(sid, invite={"state": "done", "updated": time.time()})
+        _note("invite", sid)
     except Exception as e:
         traceback.print_exc()
         store.update(sid, invite={"state": "error", "error": str(e)})
+        _note("invite", sid, f": {e}", ok=False)
 
 
 def drive(sid: str):
@@ -360,23 +374,35 @@ def drive(sid: str):
         path = out_mod.copy_to_drive(sid, s)
         store.update(sid, drive={"state": "done" if path else "none", "path": path,
                                  "error": None if path else "Google Drive folder not found"})
+        if path:
+            _note("drive", sid)
     except Exception as e:
         traceback.print_exc()
         store.update(sid, drive={"state": "error", "error": str(e)})
+        _note("drive", sid, f": {e}", ok=False)
 
 
 def outputs(sid: str):
     """Run after processing: KT document, meeting invite, then copy everything to Drive."""
+    try:
+        _outputs(sid)
+    finally:
+        if store.get(sid):
+            store.update(sid, outputs=None, seen=False)
+
+
+def _outputs(sid: str):
     meta = store.get(sid)
     if not meta or meta.get("status") != "ready":
         return
     s = _settings_for(meta)
-    if s.get("auto_kt_doc") and (meta.get("runbook") or {}).get("state", "none") == "none":
+    ai = llm.provider(s) != "none"
+    if ai and s.get("auto_kt_doc") and (meta.get("runbook") or {}).get("state", "none") == "none":
         runbook(sid)
     if sid in _cancel:
         _cancel.discard(sid)
         return
-    if s.get("auto_invite") and (store.get(sid).get("invite") or {}).get("state", "none") == "none":
+    if ai and s.get("auto_invite") and (store.get(sid).get("invite") or {}).get("state", "none") == "none":
         invite(sid)
     if s.get("drive_outputs") and out_mod.drive_outputs_dir() is not None:
         drive(sid)

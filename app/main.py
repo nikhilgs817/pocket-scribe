@@ -1,29 +1,46 @@
 """Pocket Scribe Desktop — local web app. Run with:  python run.py"""
 import json
+import os
 import re
 import shutil
 import threading
 import time
+from datetime import date, time as dtime
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, exporters, llm, media, outputs, phone_inbox, pipeline, prompts, store
+from . import __version__, ccmcp, config, exporters, hub, llm, media, outputs, phone_inbox, pipeline, prompts, secret_store, store, webcam
 
 STATIC = config.ROOT / "static"
 VIDEO_EXT = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".ts",
              ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma"}
 
 app = FastAPI(title="Pocket Scribe Desktop")
+hub.build().mount(app)
+LOCAL = {"127.0.0.1", "localhost", "[::1]", *os.environ.get("KTSCRIBE_HOSTS", "").split(",")} - {""}
+
+
+@app.middleware("http")
+async def _only_this_page(request: Request, call_next):
+    """Another website open in the same browser can't read or change anything here."""
+    host = request.headers.get("host", "")
+    origin = request.headers.get("origin")
+    if re.sub(r":\d+$", "", host) not in LOCAL or (origin and origin.split("://")[-1] != host):
+        return JSONResponse({"detail": "Open Pocket Scribe at its own address."}, status_code=403)
+    return await call_next(request)
 
 
 @app.on_event("startup")
 def _startup():
     config.ensure_dirs()
-    store.recover_interrupted()
+    config.migrate()
+    for sid in store.recover_interrupted():
+        pipeline.enqueue("process", sid)
     pipeline.start_worker()
+    hub.start()
     threading.Thread(target=_phone_watcher, daemon=True, name="phone-watcher").start()
 
 
@@ -44,8 +61,37 @@ def _llm_err(_, exc):
 
 # ----------------------------------------------------------------------------- system
 
+@app.exception_handler(ccmcp.ToolError)
+@app.exception_handler(secret_store.NoStore)
+def _told(_, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=409)
+
+
+@app.get("/api/version")
+def version():
+    return {"version": __version__}
+
+
+_models = {"key": None, "at": 0.0, "models": [], "error": ""}
+
+
+def _list_models(s: dict, fresh: bool) -> list:
+    """Ask the AI for its models. A company's list is asked for every ten minutes at most, a local one every ten seconds."""
+    key = (llm.provider(s), llm.base_url(s), llm.api_key(s))
+    age = time.time() - _models["at"]
+    if fresh or key != _models["key"] or age > (600 if llm.provider(s) in ("anthropic", *llm.CLOUD_URL) else 10):
+        _models.update(key=key, at=time.time(), models=[], error="")
+        try:
+            _models["models"] = llm.list_models(s)
+        except Exception as e:
+            _models["error"] = str(e)
+    if _models["error"]:
+        raise llm.LLMError(_models["error"])
+    return _models["models"]
+
+
 @app.get("/api/health")
-def health():
+def health(fresh: bool = False):
     s = config.load()
     out = {"ffmpeg": False, "ollama": False, "models": [], "worker": pipeline.current(),
            "provider": llm.provider(s), "engine": llm.describe(s)}
@@ -55,7 +101,7 @@ def health():
     except Exception as e:
         out["ffmpeg_error"] = str(e)
     try:
-        out["models"] = llm.list_models(s)
+        out["models"] = _list_models(s, fresh)
         out["ollama"] = True
         upd = llm.auto_assign(s, out["models"])
         if upd:
@@ -63,14 +109,16 @@ def health():
     except Exception as e:
         out["ollama_error"] = str(e)
     out["settings"] = config.public(config.load())
-    out["drive_folder"] = str(phone_inbox.folder() or "")
+    drive = phone_inbox.folder()
+    out["drive_folder"] = str(drive or "")
+    out["drive_ok"] = bool(drive and drive.is_dir())
+    out["version"], out["demo"] = __version__, config.DEMO
     return out
 
 
 @app.post("/api/quit")
 def quit_app():
     """Stop the server (used by the Quit button when Pocket Scribe Desktop runs without a console window)."""
-    import os
     threading.Timer(0.5, lambda: os._exit(0)).start()
     return {"ok": True}
 
@@ -83,11 +131,9 @@ def get_settings():
 @app.put("/api/settings")
 def put_settings(body: dict = Body(...)):
     body.pop("auto_process_since", None)
-    provider_changed = "llm_provider" in body and body["llm_provider"] != config.load().get("llm_provider")
-    if provider_changed:
-        # model names differ between engines; let the next health check pick fresh ones
-        body.update({k: body.get(k, "") for k in ("writer_model", "assistant_model", "vision_model")})
-    return config.public(config.save(body))
+    for k in ("schedule", "clean_videos_ok", "clean_videos_days"):      # these belong to the Automation Hub
+        body.pop(k, None)
+    return config.public(config.save(config.on_provider_change(body)))
 
 
 @app.get("/api/settings/models")
@@ -133,10 +179,13 @@ def list_phone_recordings():
         recordings = phone_inbox.scan(directory)
     except OSError:
         return result
+    removed = store.removed_phone_ids()
     sessions_by_recording = {s.get("phone_recording_id"): s for s in store.list_all()}
     result["folderAvailable"] = True
     for rec in sorted(recordings.values(), key=lambda row: row.started_at, reverse=True):
         session = sessions_by_recording.get(rec.id)
+        if rec.id in removed and not session:
+            continue
         result["recordings"].append({
             "id": rec.id, "title": rec.title, "mode": rec.mode, "startedAt": rec.started_at,
             "durationMs": rec.duration_ms,
@@ -198,11 +247,13 @@ def process_phone_recording(recording_id: str, body: dict = Body(default={})):
     return _import_phone(recording_id)
 
 
-def auto_import_once() -> list[str]:
-    """Start every phone recording that finished syncing since auto-processing was switched on."""
+def auto_import_once(force: bool = False) -> list[str]:
+    """Start every phone recording that finished syncing since auto-processing was switched on.
+    force: the person pressed Run now, so look even when the switch is off."""
     s = config.load()
-    if not s.get("auto_process_phone"):
+    if not (force or s.get("auto_process_phone")):
         return []
+    hub._checked["phone"] = time.time()
     since = s.get("auto_process_since") or ""
     if not since:
         # first run: don't flood the queue with old recordings; start from now
@@ -216,13 +267,14 @@ def auto_import_once() -> list[str]:
         recordings = phone_inbox.scan(directory)
     except OSError:
         return []
-    known = {m.get("phone_recording_id") for m in store.list_all()}
+    known = {m.get("phone_recording_id") for m in store.list_all()} | store.removed_phone_ids()
     started = []
     for rec in recordings.values():
         if rec.id in known or not rec.available() or _iso(rec.started_at) < _iso(since):
             continue
         try:
             started.append(_import_phone(rec.id, directory)["id"])
+            hub.note("pick", f"{rec.title} arrived")
         except HTTPException:
             continue
     return started
@@ -246,9 +298,136 @@ def _phone_watcher():
 
 
 
+# ----------------------------------------------------------------------------- webcam recording
+
+@app.exception_handler(webcam.RecordingError)
+def _webcam_err(_, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+
+@app.post("/api/webcam/start")
+def webcam_start(body: dict = Body(default={})):
+    """Open a recording made with this PC's webcam/mic. The page then sends it in pieces."""
+    return webcam.start(str(body.get("title") or ""), _options(body.get("options")),
+                        "audio" if body.get("kind") == "audio" else "video")
+
+
+@app.post("/api/webcam/{rid}/chunk")
+async def webcam_chunk(rid: str, request: Request, seq: int):
+    size = request.headers.get("content-length")
+    if size and size.isdigit() and int(size) > webcam.MAX_CHUNK:
+        raise HTTPException(413, "That piece of the recording is too large")
+    data = await request.body()
+    info = webcam.append(rid, seq, data)
+    return {"next_seq": info["next_seq"], "bytes": info["bytes"]}
+
+
+@app.post("/api/webcam/{rid}/finish")
+def webcam_finish(rid: str):
+    meta = webcam.finish(rid)
+    pipeline.enqueue("process", meta["id"])
+    return store.get(meta["id"])
+
+
+@app.delete("/api/webcam/{rid}")
+def webcam_discard(rid: str):
+    webcam.discard(rid)
+    return {"ok": True}
+
+
+@app.get("/api/webcam/leftovers")
+def webcam_leftovers():
+    return webcam.leftovers()
+
+
+def _wait(sid: str, why: str = "Added just now") -> dict:
+    """A recording added here waits for the person to check it and press Process."""
+    m = store.get(sid)
+    try:
+        info = media.probe(m["video_path"])
+    except Exception as e:
+        store.delete(sid)
+        raise HTTPException(400, f"This file can't be read as a recording. {e}") from None
+    if not info["has_audio"]:
+        store.delete(sid)
+        raise HTTPException(400, "This file has no sound, so there is nothing to write down.")
+    return store.update(sid, status="waiting", why=why, duration=info["duration"], has_video=info["has_video"])
+
+
+def _row(m: dict) -> dict:
+    p = Path(m.get("video_path") or "")
+    m["bytes"] = p.stat().st_size if p.is_file() else 0
+    m["busy"], m["own_media"] = store.busy(m), store.own_media(m)
+    m["origin"] = "phone" if m.get("phone_recording_id") else "pc"
+    return m
+
+
 @app.get("/api/sessions")
 def sessions():
-    return store.list_all()
+    return [_row(m) for m in store.list_all()]
+
+
+@app.get("/api/search")
+def search(q: str):
+    """Recordings where the words were said, shown on a screenshot or used in the title. One hit each."""
+    q = " ".join(q.lower().split())
+    out = {}
+    for m in store.list_all() if q else []:
+        if q in m["title"].lower():
+            out[m["id"]] = {}
+            continue
+        said = [(s["start"], s["text"]) for s in store.read_json(m["id"], "transcript.json", {}).get("segments", [])]
+        shown = [(f["t"], f.get("caption") or "") for f in store.read_json(m["id"], "frames.json", []) if not f.get("hidden")]
+        hit = next(((t, text) for t, text in said + shown if q in text.lower()), None)
+        if hit:
+            out[m["id"]] = {"t": hit[0], "text": hit[1]}
+    return out
+
+
+# ----------------------------------------------------------------------------- trash and Automation Hub
+
+@app.post("/api/trash/{sid}/restore")
+def untrash(sid: str):
+    try:
+        return store.untrash(sid)
+    except (KeyError, ValueError):
+        raise HTTPException(404, "It isn't in the trash any more.") from None
+
+
+@app.delete("/api/trash")
+def empty_trash():
+    n = store.purge_trash()
+    hub._space["at"] = 0
+    hub.note("trash", f"Deleted {n} by hand")
+    return {"deleted": n}
+
+
+@app.get("/api/hub")
+def hub_view():
+    return hub.view()
+
+
+@app.put("/api/hub/{job}")
+def hub_change(job: str, body: dict = Body(...)):
+    if job not in hub.SWITCH and job not in hub.DAILY:
+        raise HTTPException(404)
+    if body.get("time") is not None:
+        hub.set_schedule(job, at=str(body["time"]))
+    if "on" in body:
+        hub.switch(job, body["on"] is True, body.get("days"))
+    return hub.view()
+
+
+@app.post("/api/hub/{job}/run")
+def hub_run(job: str, body: dict = Body(default={})):
+    """The person pressed the button on the page, which is their OK."""
+    return hub.server.cc_job_run(job, body.get("args"), confirm=True, who="page")
+
+
+@app.get("/api/hub/runs/{run}")
+def hub_run_state(run: str):
+    hub._space["at"] = 0
+    return hub.server.cc_job_status(run)
 
 
 @app.post("/api/sessions/import")
@@ -262,8 +441,7 @@ def import_path(body: dict = Body(...)):
     title = (body.get("title") or "").strip()
     meta = store.create(title or p.stem, str(p.resolve()), _options(body.get("options")), copied=False)
     store.update(meta["id"], title_auto=not title)
-    pipeline.enqueue("process", meta["id"])
-    return store.get(meta["id"])
+    return _wait(meta["id"])
 
 
 @app.post("/api/sessions/upload")
@@ -282,13 +460,12 @@ async def upload(request: Request, filename: str, title: str = "", options: str 
         store.delete(sid)
         raise HTTPException(400, "Upload interrupted")
     store.update(sid, video_path=str(dest), title_auto=not title.strip())
-    pipeline.enqueue("process", sid)
-    return store.get(sid)
+    return _wait(sid)
 
 
 @app.get("/api/sessions/{sid}")
 def session(sid: str):
-    m = _meta(sid)
+    m = _row(_meta(sid))
     m["worker"] = pipeline.current()
     return m
 
@@ -300,6 +477,10 @@ def patch_session(sid: str, body: dict = Body(...)):
         store.update(sid, title=body["title"].strip()[:200] or "Untitled", title_auto=False)
     if "bundle_goal" in body:
         store.update(sid, bundle_goal=str(body["bundle_goal"])[:4000])
+    if body.get("seen") is True:
+        store.update(sid, seen=True)
+    if body.get("keep_video") is True:
+        store.update(sid, keep_video=True, video_goes=None)
     return _meta(sid)
 
 
@@ -307,15 +488,33 @@ def patch_session(sid: str, body: dict = Body(...)):
 def delete_session(sid: str):
     _meta(sid)
     pipeline.cancel(sid)
-    time.sleep(0.2)
-    store.delete(sid)
-    return {"ok": True}
+    for _ in range(40):                 # the worker lets go of the files at its next step
+        if pipeline.current()["sid"] != sid:
+            try:
+                store.trash(sid)
+                return {"ok": True}
+            except OSError:             # Windows: a player may still hold the video
+                pass
+        time.sleep(0.25)
+    raise HTTPException(409, "It's still in use. Try again in a moment.")
+
+
+@app.post("/api/sessions/{sid}/reveal")
+def reveal(sid: str):
+    p = Path(_meta(sid).get("video_path") or "")
+    folder = p if p.is_file() else store.sdir(sid)
+    if os.name == "nt":
+        import subprocess
+        subprocess.Popen(["explorer", "/select,", str(folder)])
+    return {"path": str(folder), "opened": os.name == "nt"}
 
 
 @app.post("/api/sessions/{sid}/cancel")
 def cancel(sid: str):
-    _meta(sid)
+    m = _meta(sid)
     pipeline.cancel(sid)
+    if m["status"] == "queued":         # not started yet, so the worker has nothing to stop
+        store.update(sid, status="cancelled", message="Cancelled")
     return {"ok": True}
 
 
@@ -323,6 +522,10 @@ def cancel(sid: str):
 def resume(sid: str, body: dict = Body(default={})):
     m = _meta(sid)
     redo = body.get("redo")  # e.g. "summary", "captions", "frames", "transcript"
+    if redo in ("audio", "frames") or (redo == "transcript" and not (store.sdir(sid) / "audio.wav").exists()):
+        if not Path(m.get("video_path") or "").is_file():
+            raise HTTPException(409, "The video was cleaned up, so this can't be done again.")
+        redo = "audio" if redo == "transcript" else redo
     if redo in store.STAGES:
         idx = store.STAGES.index(redo)
         store.update(sid, stages={s: "pending" for s in store.STAGES[idx:]})
@@ -340,7 +543,7 @@ def resume(sid: str, body: dict = Body(default={})):
         opts = dict(m.get("options") or {})
         opts.update(_options(body["options"]))
         store.update(sid, options=opts)
-    store.update(sid, status="queued", message="Queued", error=None)
+    store.update(sid, status="queued", message="Queued", error=None, cut=0)
     pipeline.enqueue("process", sid)
     return store.get(sid)
 
@@ -539,6 +742,15 @@ def put_invite(sid: str, body: dict = Body(...)):
     for k in ("subject", "body"):
         if k in body:
             inv[k] = str(body[k])
+    try:
+        if "day" in body:
+            inv["day"] = date.fromisoformat(body["day"]).isoformat()
+        if "time" in body:
+            inv["time"] = dtime.fromisoformat(body["time"]).strftime("%H:%M")
+        if "duration_minutes" in body:
+            inv["duration_minutes"] = max(5, min(480, int(body["duration_minutes"])))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Check the day, the time and the minutes.") from None
     store.write_json(sid, "invite.json", inv)
     return inv
 
@@ -567,7 +779,7 @@ def bundle_preview(sid: str):
 def to_drive(sid: str):
     _meta(sid)
     if outputs.drive_outputs_dir() is None:
-        raise HTTPException(400, "Google Drive folder not found. Set it in Settings > Phone & Google Drive.")
+        raise HTTPException(400, "Google Drive folder not found. Set it in Settings > Phone and Drive.")
     store.update(sid, drive={"state": "queued", "error": None})
     pipeline.enqueue("drive", sid)
     return {"ok": True}
@@ -579,7 +791,6 @@ def open_drive_folder(sid: str):
     path = (m.get("drive") or {}).get("path") or ""
     if not path or not Path(path).is_dir():
         raise HTTPException(404, "The Drive copy isn't there yet.")
-    import os
     if hasattr(os, "startfile"):
         os.startfile(path)  # type: ignore[attr-defined]
     return {"path": path}
