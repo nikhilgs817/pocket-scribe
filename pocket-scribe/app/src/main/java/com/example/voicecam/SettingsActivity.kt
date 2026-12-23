@@ -136,6 +136,10 @@ class SettingsActivity : ComponentActivity() {
         account.text = name.ifBlank { "Not connected yet" }
         connect.text = if (name.isBlank()) "Connect Google Drive" else "Reconnect Google Drive"
         connect.isEnabled = true
+        // the main button only while it is the thing to do
+        val todo = name.isBlank() || prefs.getString("backupState", "") in listOf("attention", "auth_needed")
+        connect.background = SimpleUi.buttonBackground(this, if (todo) SimpleUi.RED else SimpleUi.RAISE, if (todo) 0 else SimpleUi.LINE, 16)
+        connect.setTextColor(if (todo) android.graphics.Color.WHITE else SimpleUi.INK)
         retryBackup.visibility = if (name.isBlank()) View.GONE else View.VISIBLE
         backupStatus.text = if (name.isBlank()) "Connect once. After that it goes by itself." else when (prefs.getString("backupState", "")) {
             "attention", "auth_needed" -> "Google Drive needs you. Recordings are kept on this phone."

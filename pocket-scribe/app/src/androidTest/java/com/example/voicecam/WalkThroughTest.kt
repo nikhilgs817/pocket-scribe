@@ -48,13 +48,13 @@ class WalkThroughTest {
         ?: throw AssertionError("No button: $description")).click()
     private fun connected() { prefs.edit().putString("account", "you@example.com").putString("backupState", "ok").commit() }
 
-    private fun recordOnce(prefix: String, name: String?) {
+    private fun recordOnce(name: String?) {
         press("Start recording"); see("You can turn the screen off.")
         Thread.sleep(2500)
         assertTrue(RecordingService.active)
-        shot("$prefix-recording")
+        if (name != null) shot("recording")
         press("Stop recording"); see("What was this about?")
-        shot("$prefix-name")
+        if (name != null) shot("name")
         if (name != null) device.findObject(By.clazz("android.widget.EditText")).text = name
         see(if (name != null) "Save and send to the PC" else "Name it later").click()
     }
@@ -63,7 +63,7 @@ class WalkThroughTest {
         open(MainActivity::class.java)
         see("Connect Google Drive to send"); see("Recordings")
         shot("not-connected")
-        recordOnce("sound", "Handover with Arjun")
+        recordOnce("Handover with Arjun")
         see("Saved on this phone"); see("Connect Google Drive")
         shot("saved")
         val session = store.read(store.sessions().single())
@@ -74,12 +74,12 @@ class WalkThroughTest {
         connected()
         store.write(File(store.sessions().single().parentFile, session.getString("finalJournal")), item.put("state", "uploaded"))
         see("Sent to your PC"); connected(); shot("sent")
-        see("Record another").click(); see("Sound and video"); connected(); shot("ready")
+        see("Record another").click(); see("Sound and video")
     }
 
     @Test fun nameItLater() {
         open(MainActivity::class.java)
-        recordOnce("later", null)
+        recordOnce(null)
         see("Saved on this phone")
         assertTrue(store.read(store.sessions().single()).getString("name").startsWith("Recording "))
     }
@@ -95,8 +95,8 @@ class WalkThroughTest {
 
     @Test fun camera() {
         prefs.edit().putBoolean("videoMode", true).commit()
-        open(MainActivity::class.java); Thread.sleep(2500); shot("camera")
-        press("Start recording"); see("You can turn the screen off."); Thread.sleep(4000); shot("camera-recording")
+        open(MainActivity::class.java); Thread.sleep(2500)
+        press("Start recording"); see("You can turn the screen off."); Thread.sleep(4000)
         press("Stop recording"); see("What was this about?")
     }
 

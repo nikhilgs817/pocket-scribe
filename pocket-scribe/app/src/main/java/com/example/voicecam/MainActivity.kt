@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
             else LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(d(14), 0, d(14), 0) })
         previewView = PreviewView(this).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            scaleType = PreviewView.ScaleType.FILL_CENTER
+            scaleType = PreviewView.ScaleType.FILL_CENTER; setBackgroundColor(SimpleUi.SUNK)
         }
         top.addView(previewView, FrameLayout.LayoutParams(-1, -1))
         wave = WaveView(this)
@@ -308,6 +308,7 @@ class MainActivity : ComponentActivity() {
         }
         if (servicePreviewAttached) { RecordingService.attachPreview(null); servicePreviewAttached = false }
         if (idlePreview != null || previewLoading) return
+        previewMessage.show("Starting the camera"); previewMessage.visibility = View.VISIBLE
         previewLoading = true; val generation = ++previewGeneration
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({

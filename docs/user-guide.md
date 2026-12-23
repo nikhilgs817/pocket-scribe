@@ -48,7 +48,7 @@ The phone has one job: record, and send it to the PC.
 
 | Ready | Recording | Naming it | Sent |
 |---|---|---|---|
-| ![Ready](images/phone-ready.webp) | ![Recording](images/phone-recording.webp) | ![Naming](images/phone-name.webp) | ![Sent](images/phone-sent.webp) |
+| ![Ready](images/phone-ready-light.webp) | ![Recording](images/phone-recording.webp) | ![Naming](images/phone-name.webp) | ![Sent](images/phone-sent.webp) |
 
 1. Choose **Sound**, or **Sound and video** if the camera can see the shared screen.
 2. Press the red button. The waves show that the phone hears you. Then press the power button to turn the screen off; it keeps recording.
@@ -59,7 +59,7 @@ It is saved every two minutes, so a crash loses little. The phone keeps its copy
 
 **Recordings** shows what became of each one. Tap it to play or share it.
 
-| ![The list of recordings](images/phone-recordings.webp) | ![One of them opened](images/phone-recordings-open.webp) | ![Settings](images/phone-settings.webp) |
+| ![The list of recordings](images/phone-recordings-light.webp) | ![One of them opened](images/phone-recordings-open.webp) | ![Settings](images/phone-settings-light.webp) |
 |---|---|---|
 
 | It says | It means |
@@ -72,7 +72,10 @@ It is saved every two minutes, so a crash loses little. The phone keeps its copy
 
 **Settings** is behind the button at the top of Recordings: Google Drive, sending on Wi-Fi only, keeping copies on the phone, light or dark, and help with the connection.
 
-![The camera while recording](images/phone-camera.webp)
+It follows the phone, or the choice you make in Settings:
+
+| ![Ready, dark](images/phone-ready-dark.webp) | ![Recording, dark](images/phone-recording-dark.webp) | ![Recordings, dark](images/phone-recordings-dark.webp) |
+|---|---|---|
 
 ## While it works
 
