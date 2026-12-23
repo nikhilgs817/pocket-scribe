@@ -90,7 +90,7 @@ class WebcamTests(unittest.TestCase):
         self.assertTrue(meta["title"].startswith("Recording"))
         src = Path(meta["video_path"])
         self.assertEqual(src.name, "source.webm")
-        self.assertEqual(src.parent, store.sdir(meta["id"]))
+        self.assertEqual(src.parent.resolve(), store.sdir(meta["id"]).resolve())
         info = media.probe(str(src))
         self.assertGreater(info["duration"], 1.0)
         self.assertTrue(info["has_video"] and info["has_audio"])

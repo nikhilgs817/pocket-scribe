@@ -121,6 +121,17 @@ DEFAULTS = {
 }
 
 # what the page sends -> name in the system credential store
+def patient(act):
+    """Windows refuses to read or swap a file for the moment another thread has it open. Try again for up to a second."""
+    for i in range(20):
+        try:
+            return act()
+        except PermissionError:
+            if i == 19:
+                raise
+            time.sleep(.05)
+
+
 SECRET_FIELDS = {"anthropic_key": "anthropic", "openai_key": "local", "chatgpt_key": "openai", "gemini_key": "gemini"}
 # "Reset settings" leaves these alone: how the AI is connected and where the phone's recordings are
 KEEP_ON_RESET = ("llm_provider", "ollama_url", "openai_url", "bridge_url", "writer_model", "assistant_model",
@@ -139,7 +150,7 @@ def load() -> dict:
     data = copy.deepcopy(DEFAULTS)
     if SETTINGS_FILE.exists():
         try:
-            saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            saved = json.loads(patient(lambda: SETTINGS_FILE.read_text(encoding="utf-8")))
         except Exception:
             return data
         # before 2.1 the choice was missing until it was changed, and meant Ollama
@@ -188,7 +199,7 @@ def reset() -> dict:
 def _write(data: dict):
     tmp = SETTINGS_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    tmp.replace(SETTINGS_FILE)
+    patient(lambda: tmp.replace(SETTINGS_FILE))
 
 
 def save(updates: dict) -> dict:

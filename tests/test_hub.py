@@ -135,6 +135,17 @@ def test_backup_and_restore(app):
     assert run(app, "restore", args={"backup": "../../x.zip"})["state"] == "failed"
 
 
+def test_a_file_in_use_is_tried_again(monkeypatch):
+    monkeypatch.setattr(config.time, "sleep", lambda s: None)
+    tries = iter([PermissionError(), PermissionError(), None])
+
+    def act():
+        if e := next(tries):
+            raise e
+        return "done"
+    assert config.patient(act) == "done"
+
+
 def test_reset_keeps_the_ai_and_backs_up(app):
     config.save({"llm_provider": "gemini", "auto_invite": False})
     run(app, "reset")

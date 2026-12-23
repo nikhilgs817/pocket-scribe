@@ -90,7 +90,7 @@ def restore(name: str) -> dict:
             continue
         store.sdir(sid).mkdir(parents=True, exist_ok=True)
         store.frames_dir(sid).mkdir(exist_ok=True)
-        store.write_text(sid, file, data.decode("utf-8"))
+        store.write_text(sid, file, data.decode("utf-8").replace("\r\n", "\n"))
         back.add(sid)
     config.save({k: v for k, v in settings.items() if k in config.DEFAULTS})
     store.recover_interrupted()

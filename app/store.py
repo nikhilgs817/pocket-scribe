@@ -29,7 +29,7 @@ def sdir(sid: str) -> Path:
 
 def _read(path: Path, default):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(config.patient(lambda: path.read_text(encoding="utf-8")))
     except Exception:
         return default
 
@@ -37,7 +37,7 @@ def _read(path: Path, default):
 def _write(path: Path, data):
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    config.patient(lambda: tmp.replace(path))
 
 
 def create(title: str, video_path: str, options: dict, copied: bool, *,
@@ -204,7 +204,7 @@ def write_text(sid: str, name: str, text: str):
     p = sdir(sid) / name
     tmp = p.with_suffix(p.suffix + ".tmp")
     tmp.write_text(text, encoding="utf-8")
-    tmp.replace(p)
+    config.patient(lambda: tmp.replace(p))
 
 
 def frames_dir(sid: str) -> Path:

@@ -54,7 +54,7 @@ def _write(rid: str, info: dict):
     p = _info_path(rid)
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(info, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    config.patient(lambda: tmp.replace(p))
 
 
 def _clean_options(raw) -> dict:
