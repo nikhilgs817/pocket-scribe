@@ -4,6 +4,7 @@ One zip per night in data/backups. Each one is read back after writing, and the 
 """
 import json
 import re
+import tempfile
 import time
 import zipfile
 from pathlib import Path
@@ -52,6 +53,21 @@ def make() -> dict:
     for old in items()[KEEP:]:
         (folder() / old["name"]).unlink(missing_ok=True)
     return {"name": dest.name, "bytes": dest.stat().st_size, "files": count}
+
+
+def test() -> int:
+    """Restore the newest backup into an empty folder and open every file. Returns how many recordings came back."""
+    newest = folder() / items()[0]["name"]
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(newest) as z:
+        names = z.namelist()
+        if not all(_ENTRY.fullmatch(n) for n in names) or "settings.json" not in names:
+            raise RuntimeError(f"The test restore of {newest.name} found files that don't belong there.")
+        z.extractall(tmp)
+        for n in names:
+            text = (Path(tmp) / n).read_text("utf-8")
+            if n.endswith(".json"):
+                json.loads(text)
+        return len({n.split("/")[1] for n in names if n.endswith("/meta.json")})
 
 
 def restore(name: str) -> dict:

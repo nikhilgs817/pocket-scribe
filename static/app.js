@@ -313,8 +313,8 @@ function menu(s) {
 // ---------- the player: one element that lives as long as the page, so redrawing never stops it
 const player = {
   id: '', el: Object.assign(document.createElement('video'), { preload: 'metadata', playsInline: true }),
-  open(s) { this.el.pause(); this.id = s.id; S.t = 0; if (s.video && s.st !== 'working') this.el.src = url(s, '/video'); else this.el.removeAttribute('src'); },
-  show(s) { const p = byId('pic'), v = this.el; if (!v.src && s.video && s.st !== 'working') v.src = url(s, '/video'); p.innerHTML = ''; v.hidden = s.audio || !s.video; p.append(v); if (s.audio) p.insertAdjacentHTML('beforeend', `<div class="aud">${deco(s.id, 21, 60)}</div>`); else if (!s.video) p.insertAdjacentHTML('beforeend', '<div id="still" style="height:100%"></div>' + (s.video_gone ? '<span class="gonebar">The video was cleaned up</span>' : '')); if (det(s).frames?.[0]) v.poster = url(s, '/frames/' + det(s).frames[0].id + '.jpg'); else v.removeAttribute('poster'); v.playbackRate = S.rate; if (S.t) v.currentTime = S.t; },
+  open(s) { this.el.pause(); this.id = s.id; S.t = 0; if (s.video) this.el.src = url(s, '/video'); else this.el.removeAttribute('src'); },
+  show(s) { const p = byId('pic'), v = this.el; if (!v.src && s.video) v.src = url(s, '/video'); p.innerHTML = ''; v.hidden = s.audio || !s.video; p.append(v); if (s.audio) p.insertAdjacentHTML('beforeend', `<div class="aud">${deco(s.id, 21, 60)}</div>`); else if (!s.video) p.insertAdjacentHTML('beforeend', '<div id="still" style="height:100%"></div>' + (s.video_gone ? '<span class="gonebar">The video was cleaned up</span>' : '')); if (det(s).frames?.[0]) v.poster = url(s, '/frames/' + det(s).frames[0].id + '.jpg'); else v.removeAttribute('poster'); v.playbackRate = S.rate; if (S.t) v.currentTime = S.t; },
   get on() { return !this.el.paused && !this.el.ended; }
 };
 player.el.addEventListener('play', () => { paint(); (function roll() { if (player.on) { S.t = player.el.currentTime; paint(); requestAnimationFrame(roll); } })(); });
@@ -332,7 +332,7 @@ function paint(fresh) {
     B.forEach((b, i) => { const c = i < a - 2 ? 'p' : going && Math.abs(i - a) <= 4 ? 'near' : ''; if (b.className !== c) b.className = c; });
     byId('pct').textContent = Math.round(f * 100) + '%';
     const tx = byId('tx'), L = det(s).text || []; if (going && tx) { if (fed > L.length) { fed = 0; tx.innerHTML = ''; } const first = !fed; for (; fed < L.length; fed++) tx.insertAdjacentHTML('beforeend', `<p class="${first || fresh ? '' : 'add'}"><span><span class="tc">${clock(L[fed].start)}</span></span><span>${esc(L[fed].text)}</span></p>`); }
-    const p = byId('pic'), F = det(s).frames?.[0]; if (p && !p.querySelector('img') && !s.audio) { player.el.hidden = true; if (F) p.insertAdjacentHTML('beforeend', img(s, F)); }
+    const p = byId('pic'), F = det(s).frames?.[0]; if (p && !p.querySelector('img') && !s.audio) { if (F) { player.el.hidden = true; p.insertAdjacentHTML('beforeend', img(s, F)); } }
     return;
   }
   const on = player.on, f = S.t / (s.len || 1), a = f * N;
@@ -450,7 +450,7 @@ const A = {
   opt: (k, v) => { S.opt[S.cur][k] = v; }, retry: async () => { S.h = null; draw(); await health(true); }, replace: async () => { const s = cur(), find = S.tq.trim(), rq = S.rq; const { count } = await api(url(s, '/transcript/replace'), 'POST', { find, replace: rq }); det(s).text = (await api(url(s, '/transcript'))).segments; S.tq = rq; S.rq = ''; toast(`Changed in ${many(count, 'place')}`, { ok: 1 }); draw(); const q = byId('tq'); if (q) q.value = rq; },
   follow: () => { keep('follow', keep('follow') === false); S.flip = 'follow'; },
   file: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'video/*,audio/*,.mkv'; i.onchange = () => i.files[0] && upload(i.files[0]); i.click(); return 1; },
-  src: k => { S.src = k; }, recgo: async () => { S.starting = true; draw(); try { player.el.pause(); REC.lost = () => { toast('The recording was cut off. What was recorded is saved.'); A.recstop().catch(oops); }; await Recorder.start(S.src, S.mic); await mics(); } finally { S.starting = false; } },
+  src: k => { S.src = k; }, recgo: async () => { S.starting = true; draw(); try { player.el.pause(); REC.lost = () => { toast('The recording was cut off. What was recorded is saved.'); A.recstop().catch(oops); }; await Recorder.start(S.src, S.mic); await mics(); draw(); byId('recpic')?.closest('.pane').scrollIntoView({ block: 'nearest', behavior: calm.matches || S.o.animations === false ? 'auto' : 'smooth' }); } finally { S.starting = false; } },
   recstop: async () => { const p = Recorder.stop(); draw(); try { await opened(await p); } catch (e) { await inbox().catch(() => {}); throw e; } }, recdrop: async () => { await Recorder.discard(); toast('Recording discarded'); },
   leftgo: async id => { await opened(await api(`/api/webcam/${id}/finish`, 'POST', {})); }, leftdrop: async id => { await api('/api/webcam/' + id, 'DELETE'); await inbox(); },
   phoneget: async id => { await opened(await api(`/api/phone-recordings/${id}/process`, 'POST', {})); },

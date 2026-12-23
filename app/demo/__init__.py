@@ -107,6 +107,7 @@ def seed():
         with hub._lock:
             data = hub._state()
             data["history"][job][0]["at"] = time.time() - hours * 3600
+            data["last"] = dict.fromkeys(("backup", "trash"), time.strftime("%Y-%m-%d"))      # they already ran
             store._write(hub._file(), data)
 
 

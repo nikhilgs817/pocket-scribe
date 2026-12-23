@@ -87,7 +87,7 @@ class WebcamTests(unittest.TestCase):
         self.enqueue.assert_not_called()
         self.assertEqual(meta["source"], "webcam")
         self.assertTrue(meta["title_auto"])
-        self.assertTrue(meta["title"].startswith("Webcam recording"))
+        self.assertTrue(meta["title"].startswith("Recording"))
         src = Path(meta["video_path"])
         self.assertEqual(src.name, "source.webm")
         self.assertEqual(src.parent, store.sdir(meta["id"]))

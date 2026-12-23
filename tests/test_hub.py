@@ -39,7 +39,7 @@ def recording(title="Cert renewal", said="We renew the certs with certbot.", age
     video = store.sdir(m["id"]) / "source.mp4"
     video.write_bytes(b"v" * 1000)
     store.write_json(m["id"], "transcript.json", {"segments": [{"id": 0, "start": 7, "end": 9, "text": said}]})
-    return store.update(m["id"], status="ready", video_path=str(video), created=time.time() - age_days * 86400, **extra)
+    return store.update(m["id"], **{"status": "ready", "video_path": str(video), "created": time.time() - age_days * 86400, **extra})
 
 
 def run(app, job, **body):
@@ -214,6 +214,45 @@ def test_ai_failure_stops_at_the_summary(app, monkeypatch):
     pipeline.process(m["id"])
     done = store.get(m["id"])
     assert (done["status"], done["error"], done["stages"]["summary"]) == ("error", "no answer", "error")
+
+
+@pytest.mark.parametrize("provider,again", [("ollama", True), ("anthropic", False)])
+def test_carries_on_when_the_ai_is_back(app, monkeypatch, provider, again):
+    config.save({"llm_provider": provider})
+    m = recording(status="error", ai_away=True)
+    ready = recording("Second", status="ready", ai_away=True, runbook={"state": "error"})
+    away = lambda s: (_ for _ in ()).throw(llm.Unreachable("off"))
+    monkeypatch.setattr(llm, "list_models", away)
+    assert hub.retry_ai() == 0 and app.queued == []
+    monkeypatch.setattr(llm, "list_models", lambda s: [])
+    hub.retry_ai()
+    assert sorted(app.queued) == (sorted([("process", m["id"]), ("runbook", ready["id"])]) if again else [])
+    app.queued.clear()
+    assert hub.retry_ai() == 0          # nothing is waiting any more
+    for _ in range(5):                  # an AI that keeps falling over isn't tried for ever
+        store.update(m["id"], status="error", ai_away=True)
+        hub.retry_ai()
+    assert len(app.queued) == (hub.RETRIES - 1 if again else 0)
+
+
+def test_an_unreachable_ai_is_told_apart(app, monkeypatch):
+    monkeypatch.setattr(pipeline.media, "probe", lambda p: (_ for _ in ()).throw(llm.Unreachable("off")))
+    m = recording(status="queued")
+    pipeline.process(m["id"])
+    assert store.get(m["id"])["ai_away"] is True
+
+
+def test_backup_is_test_restored_once_a_month(app):
+    recording()
+    assert "Test restore worked, 1 recordings" in hub._backup({}, None)
+    assert "Test restore" not in hub._backup({}, None)
+
+
+def test_log_keeps_its_end(app):
+    log = config.DATA_DIR / "server.log"
+    log.write_bytes(b"old line\n" * 300_000 + b"last line\n")
+    hub.trim_log()
+    assert log.stat().st_size < 200_001 and log.read_bytes().startswith(b"old") and log.read_bytes().endswith(b"last line\n")
 
 
 def test_old_keys_move_to_the_credential_store(app, keys):

@@ -9,7 +9,7 @@
       "checksums": "SHA256SUMS.txt",
       "installDir": "%USERPROFILE%\\Pocket Scribe",
       "keep": [".venv", "data", "build", "Pocket Scribe Desktop.exe"],
-      "backup": ["data"],
+      "backup": ["data\\backups"],
       "stop": { "processes": [{ "name": "python.exe", "pathUnder": "{installDir}" }, { "name": "Pocket Scribe Desktop.exe", "pathUnder": "{installDir}" }] },
       "firstInstall": { "run": "Setup Pocket Scribe Desktop.bat", "admin": false, "interactive": true, "timeoutSec": 3600 },
       "update": { "run": "\"Setup Pocket Scribe Desktop.bat\" hub", "admin": false, "interactive": false, "timeoutSec": 3600 },

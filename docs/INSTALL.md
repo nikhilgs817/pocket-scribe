@@ -1,115 +1,97 @@
 # Install Pocket Scribe
 
-This sets up both apps: **Pocket Scribe Desktop** on your Windows PC and **Pocket Scribe** on your Android phone. Google Drive carries recordings from the phone to the PC.
-
-Plan about 30 minutes the first time. Most of it is downloads.
+Pocket Scribe has two parts. **Pocket Scribe Desktop** runs on your PC and works alone. The **phone app** is optional: it records on an old Android phone and sends the recording through your Google Drive.
 
 - [What you need](#what-you-need)
-- [1. Set up a model server](#1-set-up-a-model-server)
-- [2. Install Pocket Scribe Desktop](#2-install-pocket-scribe-desktop)
-- [3. First run and Settings](#3-first-run-and-settings)
+- [1. Install Pocket Scribe Desktop](#1-install-pocket-scribe-desktop)
+- [2. Try it with a file](#2-try-it-with-a-file)
+- [3. Choose an AI, or none](#3-choose-an-ai-or-none)
 - [4. Google Drive on the PC](#4-google-drive-on-the-pc)
 - [5. Pocket Scribe on the phone](#5-pocket-scribe-on-the-phone)
 - [6. Check it end to end](#6-check-it-end-to-end)
 - [Update, move or remove](#update-move-or-remove)
 
-> Prefer to have Claude do the PC part? Paste the [Cowork install prompt](COWORK-INSTALL-PROMPT.md) into Claude Cowork on the PC. It checks first, asks before it installs anything, and verifies the result.
+> Prefer to have Claude do the PC part? Paste the [Cowork install prompt](COWORK-INSTALL-PROMPT.md) into Claude Cowork on the PC.
 
 ## What you need
 
 | | Minimum | Notes |
 |---|---|---|
-| PC | Windows 10 or 11, 64-bit | 16 GB RAM to run the app. Models need more, see below |
-| Disk | About 6 GB free | Python, packages, Whisper model (1.6 GB) and your sessions |
-| Model server | Ollama, vLLM or another OpenAI-compatible server | Can be on this PC or another machine on your network |
-| Phone | Android 8 or later | An old phone is fine. Camera for screen capture, or audio only |
-| Google | One Google account | Same account on the phone and in Google Drive for desktop |
-| Internet | For setup only | Day-to-day processing is local, apart from Drive sync |
+| PC | Windows 10 or 11, 64-bit, 16 GB memory | A local AI model needs more, see step 3 |
+| Disk | About 6 GB free | The program, the speech model (1.6 GB) and your recordings |
+| Internet | For setup | Afterwards only for Drive, updates and an AI with an API key |
+| Phone | Android 8 or later | Only if you want to record with a phone |
 
 Python is installed for you if it's missing.
 
-## 1. Set up a model server
+## 1. Install Pocket Scribe Desktop
 
-Pocket Scribe Desktop needs a model server to write the summary, KT document and invite. Speech to text runs inside the app and needs no server.
+1. Download **pocket-scribe-desktop-….zip** from the [latest release](https://github.com/nikhilgs817/pocket-scribe/releases/latest).
+2. Extract it to a folder you'll keep, for example `C:\Users\you\Pocket Scribe`. The app runs from there.
+3. Double-click **`Setup Pocket Scribe Desktop.bat`** and wait for **Done!** This takes 5 to 10 minutes the first time. It installs Python for your user if needed, puts the packages in a folder of its own (`.venv`), and adds icons to the Desktop and the Start menu.
+4. Open **Pocket Scribe Desktop** from the Desktop. Your browser opens `http://127.0.0.1:8766`.
 
-### Ollama (simplest)
+![The first start](images/first-start.webp)
 
-1. Install [Ollama for Windows](https://docs.ollama.com/windows) and start it.
-2. Pull a **writer** and an **assistant** model. Pick sizes that fit your memory:
+If Windows SmartScreen warns about the launcher the first time, choose **More info › Run anyway**. It is built on your own PC and isn't signed. Setup is safe to run again.
 
-   | Your GPU or unified memory | Writer (KT document) | Assistant and vision |
+## 2. Try it with a file
+
+Drop a recording anywhere in the window and press **Process it**. The first one also downloads the speech model, once.
+
+![A recording ready to be processed](images/waiting.webp)
+
+You now have a transcript and screenshots. That part never needs an AI.
+
+## 3. Choose an AI, or none
+
+The summary, KT document, invite and Ask need an AI. Open **Settings › AI** and pick one.
+
+![Who writes the documents](images/settings-ai-none.webp)
+
+### A model on my PC
+
+Nothing leaves your computers. The simplest is Ollama:
+
+1. Install [Ollama](https://ollama.com/download) and start it.
+2. Get a model that fits your graphics card or shared memory, for example:
+
+   | Memory | For documents | For quick answers and pictures |
    |---|---|---|
    | 96 GB or more | `gpt-oss:120b` | `qwen3.6:27b` |
    | 24 to 48 GB | `gpt-oss:20b` | `qwen3.6:27b` or `gemma3:12b` |
    | 12 to 16 GB | `gemma3:12b` | `gemma3:12b` |
 
    ```powershell
-   ollama pull gpt-oss:120b
-   ollama pull qwen3.6:27b
+   ollama pull gemma3:12b
    ```
+3. In **Settings › AI** choose **A model on my PC**. The models are picked for you. Press **Test** beside each.
 
-3. Check it answers: `ollama list` shows both models.
+![A model on my PC](images/settings-ai-local.webp)
 
-The assistant model also describes screenshots, so pick one with **vision** if you want descriptions. Settings shows which models can see.
+For LM Studio, vLLM or another program with an OpenAI-style address, choose **LM Studio or vLLM** and give its address, for example `http://127.0.0.1:1234/v1`. It may be another computer on your network.
 
-### vLLM or another OpenAI-compatible server
+### My own API key
 
-Start the server with an OpenAI-compatible endpoint, for example `http://192.168.1.20:8000/v1`. In step 3 you choose **vLLM / OpenAI-compatible** and paste that address. Add an API key only if your server asks for one.
+Choose **Anthropic**, **OpenAI** or **Gemini**, paste the key and press **Save**. Transcripts and screenshots then go to that company, and it bills your account. The key is kept in the computer's credential store and never shown again.
 
-![Settings with vLLM / OpenAI-compatible selected](images/settings-vllm-light.png)
+![My own API key](images/settings-ai-key.webp)
 
-### Claude (optional, cloud)
+### AI Bridge
 
-If you choose **Claude (cloud)** in Settings, the transcript and screenshots for the steps you run are sent to Anthropic. Paste an API key from the Anthropic Console. The key is encrypted with Windows and never shown again.
+If you already run AI Bridge through Command Center, choose **AI Bridge**. In Command Center, open Pocket Scribe and connect it to AI Bridge once. AI Bridge takes text only, so screenshots get no descriptions.
 
-![Settings with Claude selected](images/settings-claude-light.png)
-
-## 2. Install Pocket Scribe Desktop
-
-1. Download this repository. Either:
-   - **Code › Download ZIP** on [the GitHub page](https://github.com/nikhilgs817/pocket-scribe), then extract it, or
-   - `git clone https://github.com/nikhilgs817/pocket-scribe.git "%USERPROFILE%\Pocket Scribe"`
-2. Put it in a folder you'll keep, for example `C:\Users\you\Pocket Scribe`. The app runs from this folder.
-3. Double-click **`Setup Pocket Scribe Desktop.bat`**. It:
-   1. Finds Python 3.11 to 3.13, or installs Python 3.12 for your user with `winget`.
-   2. Creates a private Python environment in `.venv` and installs the packages in `requirements.txt`.
-   3. Builds a small launcher, **`Pocket Scribe Desktop.exe`**, with the app icon.
-   4. Adds **Pocket Scribe Desktop** shortcuts to your Desktop and Start menu.
-4. Wait for **Done!** The window closes by itself. Progress is also written to `setup_status.txt`, which ends with `DONE` when it worked.
-
-If Windows SmartScreen warns about the launcher the first time, choose **More info › Run anyway**. The exe is built on your PC and isn't signed.
-
-> Setup is safe to run again. Run it again after you move the folder or update the files.
-
-## 3. First run and Settings
-
-1. Open **Pocket Scribe Desktop** from the Desktop icon. It starts in the background and opens `http://127.0.0.1:8766` in your browser.
-2. The pill at the top right shows the state. **MODELS READY** means you're set.
-
-   | Pill | Meaning | Fix |
-   |---|---|---|
-   | MODELS READY | Server reached and models picked | Nothing to do |
-   | PICK MODELS | Server reached, a role has no model | Settings › AI models › pick one |
-   | AI OFFLINE | Can't reach the model server | Start Ollama or check the address |
-   | NEEDS FFMPEG | ffmpeg missing | Run setup again |
-
-3. Click the **gear** to open Settings. Under **AI models**, pick how to connect, check the address and click **Test & load models**. Models are assigned to Writer, Assistant and Vision by themselves; change them if you like and click **Test** beside each.
-
-![Settings, AI models with Ollama](images/settings-light.png)
-
-The rest of Settings can stay as it is. A full tour of every setting is in the [user guide](user-guide.md#settings).
-
-### Try it with a file
-
-Drop any MP4 or M4A onto the page, or paste its path and press Enter. The first transcription downloads the Whisper model once (about 1.6 GB).
+![AI Bridge](images/settings-ai-bridge.webp)
 
 ## 4. Google Drive on the PC
 
-1. Install [Google Drive for desktop](https://support.google.com/drive/answer/13401938) and sign in with the Google account you'll use on the phone.
-2. Check File Explorer shows **My Drive**, usually as drive `G:`.
-3. After the phone's first upload (step 5), **My Drive › Pocket Scribe** appears. Pocket Scribe Desktop finds it by itself. If it doesn't, open **Settings › Phone & Google Drive**, paste the folder path, for example `G:\My Drive\Pocket Scribe`, and click **Save folder**.
+Only for recordings from the phone.
 
-The phone strip on the main page shows **WATCHING** when the folder is found and **Auto** is on.
+1. Install [Google Drive for desktop](https://support.google.com/drive/answer/13401938) and sign in with the account you'll use on the phone.
+2. Check that File Explorer shows **My Drive**, usually as drive `G:`.
+3. After the phone's first upload the folder **My Drive › Pocket Scribe** appears, and Pocket Scribe finds it by itself. If not, paste its path in **Settings › Phone and Drive** and press **Save**.
+
+![Phone and Drive](images/settings-phone.webp)
 
 ## 5. Pocket Scribe on the phone
 
@@ -147,10 +129,10 @@ Google needs to know your build of the app before it lets it upload to Drive. Yo
 
 ## 6. Check it end to end
 
-1. On the phone, pick **Audio + video**, tap **Start recording**, record 30 seconds, tap **Stop recording** and name it.
-2. The phone badge goes **SYNCING**, then the recording shows **ON DRIVE** in **Recordings**.
-3. Within a minute or two, the recording appears on the PC. With **Auto** on, it starts by itself; otherwise click **Process**.
-4. When the card shows **READY**, open it. The KT document, invite and Claude bundle are also in **My Drive › Pocket Scribe › Outputs**.
+1. Record 30 seconds on the phone, stop, and name it.
+2. In **Recordings** on the phone it shows that it has reached Drive.
+3. Within a minute or two it appears on the PC and starts by itself. If **From your phone** in the sidebar is off, it waits for you instead.
+4. When it's done, the document, invite and zip are also in **My Drive › Pocket Scribe › Outputs**.
 
 If something doesn't arrive, see [Troubleshooting](user-guide.md#troubleshooting).
 
@@ -158,8 +140,8 @@ If something doesn't arrive, see [Troubleshooting](user-guide.md#troubleshooting
 
 | Task | How |
 |---|---|
-| Update | Quit the app (**Settings › Quit Pocket Scribe**), replace the files (or `git pull`), run setup again. Your `data` folder is kept |
-| Move | Move the whole folder, then run setup again to fix the shortcuts |
+| Update | It happens by itself on Sunday night, or press **Run now** at **Update Pocket Scribe** in the Automation Hub. Your recordings and settings stay |
+| Move | **Settings › Look › Stop**, move the whole folder, run setup again |
 | Another port | Set `KTSCRIBE_PORT=8800` before starting `start.bat` |
-| See logs | `start.bat` shows a console; the server log is `data\server.log` |
-| Remove | Quit the app, delete the shortcuts and the folder. Deleting `data` removes all sessions and settings |
+| See what went wrong | `start.bat` shows the messages, and they are kept in `data\server.log` |
+| Remove | **Settings › Look › Stop**, then delete the icons and the folder. This deletes your recordings too |

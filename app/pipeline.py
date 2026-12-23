@@ -176,7 +176,7 @@ def process(sid: str):
     except Exception as e:
         traceback.print_exc()
         st = store.get(sid)["stages"]
-        store.update(sid, status="error", error=str(e), message="Failed",
+        store.update(sid, status="error", error=str(e), message="Failed", ai_away=isinstance(e, llm.Unreachable),
                      stages={k: "error" for k, v in st.items() if v == "running"})
 
 
@@ -355,7 +355,7 @@ def runbook(sid: str, instructions: str = ""):
         store.update(sid, runbook={"state": "cancelled", "phase": "Cancelled"})
     except Exception as e:
         traceback.print_exc()
-        store.update(sid, runbook={"state": "error", "error": str(e), "phase": "Failed"})
+        store.update(sid, ai_away=isinstance(e, llm.Unreachable), runbook={"state": "error", "error": str(e), "phase": "Failed"})
         _note("doc", sid, f": {e}", ok=False)
 
 
@@ -401,7 +401,8 @@ def invite(sid: str):
         _note("invite", sid)
     except Exception as e:
         traceback.print_exc()
-        store.update(sid, invite={"state": "error", "error": str(e)})
+        store.update(sid, invite={"state": "error", "error": str(e)},
+                     ai_away=isinstance(e, llm.Unreachable) or bool(store.get(sid).get("ai_away")))
         _note("invite", sid, f": {e}", ok=False)
 
 

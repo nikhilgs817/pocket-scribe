@@ -42,6 +42,10 @@ class LLMError(RuntimeError):
 
 # --------------------------------------------------------------------------- settings helpers
 
+class Unreachable(LLMError):
+    """The AI didn't answer at all, so the same request can work later."""
+
+
 def provider(s: dict) -> str:
     p = (s.get("llm_provider") or "none").lower()
     return p if p in PROVIDERS else "none"
@@ -102,7 +106,7 @@ def _req(url: str, path: str, body: dict | None = None, timeout=30, key: str = "
             pass
         raise LLMError(f"{who} error ({e.code}): {detail}") from None
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
-        raise LLMError(f"Can't reach {who} at {url}. Is it running? ({e})") from None
+        raise Unreachable(f"Can't reach {who} at {url}. Is it running? ({e})") from None
 
 
 # --------------------------------------------------------------------------- model lists

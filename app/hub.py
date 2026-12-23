@@ -91,7 +91,15 @@ def _each(part: str, kind: str):
 
 def _backup(args, progress):
     made = backup.make()
-    return f"{size(made['bytes'])}, checked"
+    text, month = f"{size(made['bytes'])}, checked", time.strftime("%Y-%m")
+    if _state()["last"].get("test") != month:            # once a month the copy is really restored, in a folder of its own
+        n = backup.test()
+        with _lock:
+            data = _state()
+            data["last"]["test"] = month
+            store._write(_file(), data)
+        text += f". Test restore worked, {n} recordings"
+    return text
 
 
 def _restore(args, progress):
@@ -217,10 +225,66 @@ def tick(now: time.struct_time | None = None) -> list[str]:
     return started
 
 
+RETRIES = 3
+_tried = {"ai": 0.0, "log": 0.0}
+
+
+def retry_ai() -> int:
+    """The AI was switched off when a recording needed it. When it answers again, carry on where it stopped.
+
+    Only for a model on the person's own computers or AI Bridge. A company's API costs money, so there the person decides.
+    """
+    s, kinds = config.load(), {"runbook": "runbook", "invite": "invite"}
+    if llm.provider(s) not in ("ollama", "openai", "bridge"):
+        return 0
+    rows = [m for m in store.list_all() if m.get("ai_away") and m.get("ai_tries", 0) < RETRIES and not store.busy(m)]
+    if not rows:
+        return 0
+    try:
+        llm.list_models(s)
+    except llm.LLMError:
+        return 0
+    for m in rows:
+        store.update(m["id"], ai_away=False, ai_tries=m.get("ai_tries", 0) + 1)
+        if m["status"] == "error":
+            store.update(m["id"], status="queued", message="Waiting to start", error=None)
+            pipeline.enqueue("process", m["id"])
+        for part, kind in kinds.items():
+            if (m.get(part) or {}).get("state") == "error":
+                store.update(m["id"], **{part: {"state": "queued", "error": None}})
+                pipeline.enqueue(kind, m["id"])
+    return len(rows)
+
+
+def trim_log(limit=2_000_000, keep=200_000):
+    """Keep the end of server.log when it gets big. The program may be writing to it, so its place in the file moves too."""
+    log = config.DATA_DIR / "server.log"
+    if not log.is_file() or log.stat().st_size <= limit:
+        return
+    with open(log, "r+b") as f:
+        f.seek(-keep, os.SEEK_END)
+        end = f.read()
+        f.seek(0)
+        f.write(end[end.find(b"\n") + 1:])
+        f.truncate()
+    for fd in (1, 2):
+        try:
+            if os.path.samestat(os.fstat(fd), log.stat()):
+                os.lseek(fd, 0, os.SEEK_END)
+        except OSError:
+            pass
+
+
 def _clock():
     while True:
         try:
             tick()
+            if time.time() - _tried["ai"] > 120:
+                _tried["ai"] = time.time()
+                retry_ai()
+            if time.time() - _tried["log"] > 86400:
+                _tried["log"] = time.time()
+                trim_log()
         except Exception as e:
             print(f"hub: {e}", file=sys.stderr)
         time.sleep(20)

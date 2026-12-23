@@ -130,7 +130,7 @@ def finish(rid: str) -> dict:
 def _make_session(rid: str, info: dict, d: Path, raw: Path) -> dict:
     fixed = d / "fixed.webm"
     source = fixed if _remux(raw, fixed) else raw
-    title = info.get("title") or time.strftime("Webcam recording %b %d %H:%M",
+    title = info.get("title") or time.strftime("Recording %b %d %H:%M",
                                                time.localtime(info.get("started") or time.time()))
     try:
         meta = store.create(title, "", info.get("options") or {}, copied=True,
