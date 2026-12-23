@@ -63,6 +63,21 @@ class PhoneInboxTests(unittest.TestCase):
         rows = {r["id"]: r for r in main.list_phone_recordings()["recordings"]}
         self.assertEqual(rows[video_id]["sessionId"], session["id"])
 
+    def test_tells_the_phone_what_became_of_it(self):
+        ident = "11111111-1111-1111-1111-111111111111"
+        details = self.recording(ident).with_suffix(".json")
+        before = json.loads(details.read_text("utf-8"))
+        with patch.object(main.pipeline, "enqueue"):
+            session = main.process_phone_recording(ident, {})
+        same_file = details.stat().st_ino
+        main.tell_phone()
+        self.assertEqual(json.loads(details.read_text("utf-8")), {**before, "pc": "working"})
+        store.update(session["id"], status="ready")
+        main.tell_phone()
+        self.assertEqual(json.loads(details.read_text("utf-8")), {**before, "pc": "ready"})
+        self.assertEqual(details.stat().st_ino, same_file)          # changed in place, so Drive keeps its id
+        self.assertIn(ident, main.phone_inbox.scan(details.parent))
+
     def test_auto_process_starts_only_new_finished_recordings(self):
         old = "66666666-6666-6666-6666-666666666666"
         self.recording(old)

@@ -122,10 +122,11 @@ Google needs to know your build of the app before it lets it upload to Drive. Yo
 
 ### Connect and record
 
-1. Open **Pocket Scribe** on the phone and allow the microphone and camera when asked.
-2. Tap the **gear › Connect Google Drive**, pick your account and approve.
-3. Optional: in **Settings › Recordings**, turn off **Back up on Wi-Fi only** to allow mobile data, and in **Appearance** pick System, Light or Dark.
-4. On an old phone, open **Settings › Recording tips › Phone battery settings** and allow unrestricted battery use, so recording keeps going with the screen off.
+1. Open **Pocket Scribe** on the phone. Under the red button, tap **Connect Google Drive**, pick your account and approve.
+2. If you want to send with mobile data too, turn off **Send on Wi-Fi only** in Settings.
+3. On an old phone, open **Settings › Recording tips › Phone battery settings** and allow unrestricted battery use, so it keeps recording with the screen off.
+
+![Not connected yet](images/phone-not-connected.webp)
 
 ## 6. Check it end to end
 

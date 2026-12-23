@@ -59,6 +59,12 @@ class DriveApi(
         if (reply.code == 404) return null
         return checked(reply)
     }
+    /** What the PC says about a recording. It adds "pc" to the small details file that this app put in Drive. */
+    fun pcState(detailsId: String): String {
+        val reply = call("GET", "$BASE/files/$detailsId?alt=media")
+        if (reply.code == 404) return ""
+        return checked(reply).optString("pc").takeIf { it in listOf("waiting", "working", "ready", "stopped") }.orEmpty()
+    }
     fun folder(marker: String = "v1", name: String = "Pocket Scribe", parent: String? = null): String {
         val query = "trashed = false and mimeType = 'application/vnd.google-apps.folder' and " +
             "appProperties has { key='voicecamRoot' and value='$marker' }" +
@@ -75,9 +81,12 @@ class DriveApi(
     fun ensureUploaded(
         file: File, id: String, name: String, mime: String, folder: String,
         sessionUrl: String, properties: JSONObject,
+        mayHaveChanged: Boolean = false,
         saveUrl: (String) -> Unit
     ) {
         val existing = get(id)
+        // the PC adds its progress to the details file, so that one may differ from the phone's copy
+        if (existing != null && mayHaveChanged && !existing.optBoolean("trashed")) return
         if (existing != null) { verify(file, existing); return }
         var url = sessionUrl
         var offset = 0L

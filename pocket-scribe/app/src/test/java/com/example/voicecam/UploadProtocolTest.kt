@@ -23,7 +23,7 @@ class UploadProtocolTest {
         DriveReply(code, body, location, range)
     private val session = "https://www.googleapis.com/upload/drive/v3/files?upload_id=one"
     private fun upload(api: DriveApi, file: File, url: String = "", save: (String) -> Unit = {}) =
-        api.ensureUploaded(file, "file1", "recording.mp4", "video/mp4", "folder1", url, JSONObject(), save)
+        api.ensureUploaded(file, "file1", "recording.mp4", "video/mp4", "folder1", url, JSONObject(), saveUrl = save)
 
     @Test fun largeUploadUsesAcknowledgedOffsetsAndVerifiesCompletion() {
         val file = media()
@@ -110,5 +110,21 @@ class UploadProtocolTest {
     @Test fun stoppedWorkerSendsNoMoreNetworkRequests() {
         val api = DriveApi("test", { true }) { _, _, _, _ -> error("Network should not be called") }
         try { upload(api, media()); fail("Stopped upload must defer") } catch (_: IOException) { }
+    }
+    @Test fun readsWhatThePcWrote() {
+        val api = DriveApi("test", { false }) { _, address, _, _ ->
+            assertTrue(address.endsWith("/files/details1?alt=media")); reply(200, """{"sessionId":"a","pc":"ready"}""")
+        }
+        assertEquals("ready", api.pcState("details1"))
+        assertEquals("", DriveApi("test", { false }) { _, _, _, _ -> reply(404) }.pcState("gone"))
+        assertEquals("", DriveApi("test", { false }) { _, _, _, _ -> reply(200, """{"pc":"<b>odd</b>"}""") }.pcState("details1"))
+    }
+    @Test fun detailsChangedByThePcCountAsUploaded() {
+        val file = media()
+        val api = DriveApi("test", { false }) { method, _, _, _ ->
+            assertEquals("GET", method); reply(200, remote(file, "changed"))
+        }
+        api.ensureUploaded(file, "file1", "a.json", "application/json", "folder1", "", JSONObject(), mayHaveChanged = true) {}
+        assertThrows(IOException::class.java) { upload(api, file) }
     }
 }

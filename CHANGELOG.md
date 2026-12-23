@@ -14,6 +14,13 @@
 - **Port 8766** instead of 8765. Set `KTSCRIBE_PORT` to use another.
 - **Command Center** can install, update, start, stop and open the app, runs the same jobs, and its own backup now copies only `data\backups` instead of all videos.
 
+## 0.7.0 · Phone
+
+- **One round red button**, and waves that move with what the phone hears.
+- **Naming in place** instead of a pop-up. "Name it later" sends it with the date as its name.
+- **What became of it.** Recordings say "The PC is working on it" and "Document ready". This needs Desktop 2.1.
+- The look of the PC app, in light and dark.
+
 ## 2026-11-26 · Desktop 2.0 and phone 0.6.0
 
 ### Pocket Scribe Desktop

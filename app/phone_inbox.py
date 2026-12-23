@@ -90,6 +90,29 @@ def scan(directory: Path) -> dict[str, Recording]:
     return recordings
 
 
+def tell(directory: Path, states: dict[str, str]) -> int:
+    """Write how far each recording is into its details file, so the phone can show "Document ready".
+
+    The file is changed in place: Drive then keeps it as the same file, which is the only one the phone may read.
+    """
+    told = 0
+    for sidecar in directory.glob("*.json"):
+        try:
+            with sidecar.open("r+", encoding="utf-8") as f:
+                item = json.load(f)
+                state = states.get(item.get("sessionId")) if item.get("finalCopy") is True else None
+                if state is None or item.get("pc") == state:
+                    continue
+                text = json.dumps({**item, "pc": state}, indent=2, ensure_ascii=False)
+                f.seek(0)
+                f.write(text)
+                f.truncate()
+                told += 1
+        except (OSError, ValueError, AttributeError):
+            continue
+    return told
+
+
 class RecordingNotReady(Exception):
     pass
 

@@ -42,6 +42,7 @@ It works the same in the dark:
 ## Three ways to record
 
 - **On an old Android phone** leaning against the monitor, with the screen off. It sends the recording through your own Google Drive, and the PC starts by itself.
+  <p><img src="docs/images/phone-ready-light.webp" width="190" alt="The phone app: one red button"> <img src="docs/images/phone-recording.webp" width="190" alt="Recording"> <img src="docs/images/phone-name.webp" width="190" alt="Naming the recording"> <img src="docs/images/phone-recordings-light.webp" width="190" alt="The recordings, two of them with a document ready"></p>
 - **On the PC**: the screen with the sound of the call, the webcam, or sound only.
 - **Any file you have**: MP4, MKV, MOV, WEBM, MP3, M4A or WAV.
 

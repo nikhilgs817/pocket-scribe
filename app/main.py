@@ -290,10 +290,23 @@ def _iso(value: str) -> float:
         return 0.0
 
 
+PC_SAYS = {"ready": "ready", "queued": "working", "running": "working", "error": "stopped"}
+
+
+def tell_phone():
+    """The phone shows what became of each recording it sent."""
+    directory = phone_inbox.folder()
+    states = {m["phone_recording_id"]: PC_SAYS.get(m["status"], "waiting") for m in store.list_all()
+              if m.get("phone_recording_id")}
+    if directory and directory.is_dir() and states:
+        phone_inbox.tell(directory, states)
+
+
 def _phone_watcher():
     while True:
         try:
             auto_import_once()
+            tell_phone()
         except Exception:
             pass
         time.sleep(max(15, int(config.load().get("phone_poll_seconds") or 60)))

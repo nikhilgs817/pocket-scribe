@@ -1,0 +1,81 @@
+# The phone app: build it, run its tests, and walk through it on an emulator. The pictures it takes are for the guide.
+name: Phone app
+
+on:
+  pull_request:
+    paths: ['pocket-scribe/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: pocket-scribe
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test
+        run: chmod +x gradlew && ./gradlew --console=plain testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Walk through the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          working-directory: pocket-scribe
+          script: ./gradlew --console=plain connectedDebugAndroidTest; R=$?; adb pull /data/local/tmp/pictures pictures; exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone
+          path: |
+            pocket-scribe/pictures
+            pocket-scribe/app/build/reports/androidTests
+            pocket-scribe/app/build/outputs/apk/debug/app-debug.apk
+
+  # Delete docs/images/phone-*.webp in a pull request, and this puts fresh ones in it.
+  pictures:
+    needs: phone
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.head_ref }}
+      - id: want
+        run: ls docs/images/phone-*.webp >/dev/null 2>&1 || echo "yes=1" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.want.outputs.yes
+        with: { name: phone, path: phone }
+      - name: Put them in the guide
+        if: steps.want.outputs.yes
+        run: |
+          pip install -q pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for file in sorted(Path("phone/pictures").rglob("*.png")):
+              picture = Image.open(file).convert("RGB")
+              picture.thumbnail((720, 1700))
+              picture.save(f"docs/images/phone-{file.stem}.webp", quality=84, method=6)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/images && git commit -m "docs: new pictures of the phone app" && git push origin "HEAD:$BRANCH"

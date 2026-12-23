@@ -65,8 +65,7 @@ class SettingsActivity : ComponentActivity() {
         }.also { addView(it) }
 
         root.addView(SimpleUi.header(this, "Settings", back = true).apply {
-            addView(SimpleUi.roundButton(this@SettingsActivity, "i", "How it works") { SimpleUi.showInfo(this@SettingsActivity) },
-                LinearLayout.LayoutParams(SimpleUi.dp(this@SettingsActivity, 40), SimpleUi.dp(this@SettingsActivity, 40)))
+            addView(SimpleUi.link(this@SettingsActivity, "How it works") { SimpleUi.showInfo(this@SettingsActivity) })
         })
 
         val drive = card("Google Drive")
@@ -77,14 +76,12 @@ class SettingsActivity : ComponentActivity() {
             if (accountCandidate.isNotBlank()) authorize()
             else chooseAccount.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null))
         }
-        drive.addView(connect, LinearLayout.LayoutParams(-1, SimpleUi.dp(this, 60)).apply { bottomMargin = SimpleUi.dp(this@SettingsActivity, 10) })
+        drive.addView(connect, LinearLayout.LayoutParams(-1, SimpleUi.dp(this, 54)).apply { bottomMargin = SimpleUi.dp(this@SettingsActivity, 10) })
         backupStatus = drive.note("")
-        retryBackup = drive.action("Try backup now") { UploadWorker.kick(this); showMessage("Checking for files to back up.") }
+        retryBackup = drive.action("Send now") { UploadWorker.kick(this); showMessage("Looking for recordings to send.") }
 
         val recordings = card("Recordings")
-        recordings.action("Local recordings") { startActivity(Intent(this, RecordingsActivity::class.java)) }
-        recordings.note("Play a recording or share a copy from this phone.")
-        recordings.toggle("Back up on Wi-Fi only", prefs.getBoolean("wifiOnly", true)) { checked ->
+        recordings.toggle("Send on Wi-Fi only", prefs.getBoolean("wifiOnly", true)) { checked ->
             prefs.edit().putBoolean("wifiOnly", checked).apply()
             UploadWorker.schedulePeriodic(this@SettingsActivity)
             androidx.work.WorkManager.getInstance(this@SettingsActivity).cancelUniqueWork("upload-now")
@@ -95,12 +92,12 @@ class SettingsActivity : ComponentActivity() {
             prefs.edit().putBoolean("deleteConfirmed", !keep).apply()
             if (!keep) Thread { SegmentStore(this@SettingsActivity).cleanupConfirmed() }.start()
         }
-        recordings.note("Turn off to free phone space after each confirmed backup.")
+        recordings.note("Turn off to free space. A recording goes only after Drive has confirmed its copy.")
 
-        val look = card("Appearance")
+        val look = card("Look")
         val themes = SimpleUi.segmentGroup(this)
         val current = prefs.getString("theme", "system")
-        listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
+        listOf("system" to "Same as phone", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
             val option = RadioButton(this).apply { id = View.generateViewId(); text = label; textSize = 15f; tag = key }
             SimpleUi.segment(this, option)
             themes.addView(option, RadioGroup.LayoutParams(0, SimpleUi.dp(this, 44), 1f))
@@ -111,11 +108,10 @@ class SettingsActivity : ComponentActivity() {
             if (key != prefs.getString("theme", "system")) { prefs.edit().putString("theme", key).apply(); recreate() }
         }
         look.addView(themes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = SimpleUi.dp(this@SettingsActivity, 6) })
-        look.note("System follows your phone's dark mode.")
 
         val tips = card("Recording tips")
-        tips.line("Start recording, then press the power button to switch the screen off. Wake the phone to stop, or use the recording notification.")
-        tips.line("Files are saved about every two minutes. After a restart, open Pocket Scribe and start recording again.")
+        tips.line("Start recording, then press the power button to turn the screen off. To stop, wake the phone or use the notification.")
+        tips.line("It saves every two minutes, so a crash loses little.")
         tips.action("Phone battery settings") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
@@ -140,12 +136,16 @@ class SettingsActivity : ComponentActivity() {
         account.text = name.ifBlank { "Not connected yet" }
         connect.text = if (name.isBlank()) "Connect Google Drive" else "Reconnect Google Drive"
         connect.isEnabled = true
+        // the main button only while it is the thing to do
+        val todo = name.isBlank() || prefs.getString("backupState", "") in listOf("attention", "auth_needed")
+        connect.background = SimpleUi.buttonBackground(this, if (todo) SimpleUi.RED else SimpleUi.RAISE, if (todo) 0 else SimpleUi.LINE, 16)
+        connect.setTextColor(if (todo) android.graphics.Color.WHITE else SimpleUi.INK)
         retryBackup.visibility = if (name.isBlank()) View.GONE else View.VISIBLE
-        backupStatus.text = if (name.isBlank()) "Connect once. Backups run automatically." else when (prefs.getString("backupState", "")) {
-            "attention", "auth_needed" -> "Backup needs attention. Phone copies are kept."
-            "uploading" -> "Backing up your files."
-            "ok" -> "Last backup confirmed."
-            else -> "Connect once. Backups run automatically."
+        backupStatus.text = if (name.isBlank()) "Connect once. After that it goes by itself." else when (prefs.getString("backupState", "")) {
+            "attention", "auth_needed" -> "Google Drive needs you. Recordings are kept on this phone."
+            "uploading" -> "Sending your recordings."
+            "ok" -> "Everything has been sent."
+            else -> "Connect once. After that it goes by itself."
         }
     }
     private fun authorize() {
