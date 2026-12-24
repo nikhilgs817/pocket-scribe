@@ -438,7 +438,10 @@ def health(job: str) -> dict:
 
 def _cc_health(job: str) -> dict:
     h, rows = health(job), _state()["history"].get(job, [])
-    return {"last_ok": _iso(h["ok"]) if h["ok"] else None, "next_run": _iso(h["next"]) if h["next"] else None,
+    waiting = to_send() if job == "send" else []
+    return {"by_hand": job in BY_HAND, "needs_ok": job in REVIEW and not config.load()[REVIEW[job]],
+            "due": _iso(min(m["invite"]["updated"] for m in waiting)) if waiting else None,
+            "last_ok": _iso(h["ok"]) if h["ok"] else None, "next_run": _iso(h["next"]) if h["next"] else None,
             "missed": h["missed"], "recent": [{"at": _iso(r["at"]), "ok": r["ok"], "text": r["text"]} for r in rows[:10]]}
 
 

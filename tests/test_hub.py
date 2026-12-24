@@ -227,6 +227,18 @@ def test_leftovers_need_a_look_first_and_only_take_what_can_be_made_again(app, m
     assert store.get(old["id"])["peaks"] == [1, 2] and Path(old["video_path"]).is_file()
 
 
+def test_command_center_knows_what_waits_for_the_person(app):
+    jobs = lambda: {j["id"]: j for j in hub.server.cc_jobs()["jobs"]}
+    assert {k for k, j in jobs().items() if j["by_hand"]} == set(hub.BY_HAND)
+    assert {k for k, j in jobs().items() if j["needs_ok"]} == {"videos", "leftovers"}
+    app.put("/api/hub/leftovers", json={"on": True})
+    assert jobs()["leftovers"]["needs_ok"] is False and jobs()["send"]["due"] is None
+    drafted = time.time() - 3600
+    m = recording(invite={"state": "done", "updated": drafted})
+    store.write_json(m["id"], "invite.json", {"subject": "Follow-up"})
+    assert jobs()["send"]["due"] == hub._iso(drafted)
+
+
 def test_video_review_shows_what_the_age_would_take(app):
     recording("Old", age_days=100), recording("New")
     assert app.get("/api/hub/videos/review?days=90").json()["groups"][0]["examples"] == ["Old"]

@@ -43,7 +43,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-KIT_VERSION = "1.3.0"
+KIT_VERSION = "1.4.0"
 PROTOCOL = "cc/1"
 MCP_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 FIELD_TYPES = ("text", "number", "switch", "choice", "secret", "path", "time", "list")
@@ -297,7 +297,8 @@ class CcServer:
         (made JSON-safe) is the run's result; an exception fails the run with its message.
 
         health() tells what a schedule did: {"last_ok": time, "next_run": time, "missed": bool, "recent": [{"at", "ok",
-        "text"}]}, times in ISO 8601 with their offset, newest run first. Leave out what the app doesn't know."""
+        "text"}], "by_hand": bool, "due": time, "needs_ok": bool}, times in ISO 8601 with their offset, newest run first.
+        Leave out what the app doesn't know. by_hand is otherwise true for a job without a schedule."""
         bad = set(flags) - set(FLAGS)
         if bad:
             raise ValueError(f"{job_id}: unknown flags {sorted(bad)}")
@@ -445,7 +446,8 @@ class CcServer:
                     daily = self._daily(j["read_schedule"]())
                 except Exception:
                     pass  # One unreadable schedule must not hide the other jobs.
-            health = {"last_ok": self._last_ok(j["id"]), "next_run": None, "missed": None, "recent": None}
+            health = {"last_ok": self._last_ok(j["id"]), "next_run": None, "missed": None, "recent": None,
+                      "by_hand": not (j["schedule"] or j["read_schedule"]), "due": None, "needs_ok": None}
             if j["health"]:
                 try:
                     known = j["health"]()
