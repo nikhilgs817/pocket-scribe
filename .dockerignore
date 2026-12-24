@@ -1,0 +1,9 @@
+.git
+data
+**/__pycache__
+*.pyc
+dist
+build
+installer
+*.exe
+*.bat
