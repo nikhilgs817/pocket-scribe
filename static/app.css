@@ -301,7 +301,7 @@ textarea.txt{padding:12px 14px;min-height:92px}
 @container main (min-width:1100px){.hubg{grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr)!important}}
 @container main (min-width:1480px){.cols.m.a{grid-template-columns:minmax(340px,24%) minmax(0,1fr) minmax(330px,23%)}}
 @container main (min-width:1400px){.pick{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@container main (min-width:1700px){.jobs{display:grid;grid-template-columns:1fr 1fr}.job{justify-content:flex-start}.jobs>.job:last-child:nth-child(odd),.jobs>.job:has(.hist){grid-column:1/-1}.job .jr{grid-template-columns:auto auto minmax(0,1fr) auto auto}.job .jr .last{grid-column:3/-1;grid-row:2}.wave{height:96px}.view{padding-inline:34px}}
+@container main (min-width:1700px){.jobs{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:dense}.job{justify-content:flex-start}.jobs>.job:last-child:nth-child(odd),.jobs>.job:has(.hist){grid-column:1/-1}.job .jr{grid-template-columns:auto auto minmax(0,1fr) auto auto}.job .jr .last{grid-column:3/-1;grid-row:2}.wave{height:96px}.view{padding-inline:34px}}
 @container main (max-width:1100px){.job .jr{grid-template-columns:auto auto minmax(0,1fr) auto auto}.job .jr .last{grid-column:3/-1;grid-row:2}}
 @container main (max-width:759px){
  .sess{height:auto;grid-template-rows:auto auto}.view,.out,.media{overflow:visible}
