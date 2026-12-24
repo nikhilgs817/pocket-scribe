@@ -3,6 +3,7 @@
 Nothing here is real, nothing is sent anywhere, and no AI or microphone is needed.
 """
 import json
+import os
 import random
 import shutil
 import subprocess
@@ -72,7 +73,7 @@ def _fill(sid: str, d: dict, *parts: str):
 
 def seed():
     """Fill an empty demo folder: one recording for every state the page can show."""
-    from .. import config, hub, store
+    from .. import backup, config, hub, store
     if store.list_all():
         return
     config.save({"llm_provider": "ollama", "writer_model": "demo", "assistant_model": "demo", "vision_model": "demo"})
@@ -99,15 +100,25 @@ def seed():
         else:
             _fill(sid, d, "transcript", "frames", "summary", "document", "invite")
             store.update(sid, status="ready", progress=1.0, stages={k: "done" for k, *_ in STEPS}, seen=d["id"] != "pat")
+    for d, sid, _ in made[:3]:                     # something for the clean-up of leftovers to show
+        (store.sdir(sid) / "exports").mkdir()
+        for name, mb in (("audio.wav", 12 + d["length"] // 100), (f"exports/{d['id']}_runbook.docx", 2)):
+            with open(store.sdir(sid) / name, "wb") as f:
+                f.truncate(mb * 1_000_000)
+            os.utime(store.sdir(sid) / name, (time.time() - 9 * 86400,) * 2)
+    backup.make()
     for job, hours, text in (("pick", 26, "Backup restore drill arrived"), ("doc", 33, "Jenkins build agent rebuild, 2 sections"),
                              ("backup", 30, "45.1 MB, checked"), ("backup", 6, "46.0 MB, checked"),
                              ("pick", 4, "TLS certificate renewal KT arrived"), ("doc", 3.9, "TLS certificate renewal KT, 6 sections"),
-                             ("invite", 3.8, "TLS certificate renewal KT"), ("drive", 3.8, "TLS certificate renewal KT")):
+                             ("invite", 3.8, "TLS certificate renewal KT"), ("drive", 3.8, "TLS certificate renewal KT"),
+                             ("test", 150, "Every file opened, 9 recordings"), ("log", 30, "Still small"), ("log", 6, "Still small"),
+                             ("trash", 34, "Nothing older than 30 days"), ("send", 28, "Jenkins build agent rebuild"),
+                             ("carry", 80, "1 carried on after a restart"), ("restart", 80, "Restarting")):
         hub.note(job, text)
         with hub._lock:
             data = hub._state()
-            data["history"][job][0]["at"] = time.time() - hours * 3600
-            data["last"] = dict.fromkeys(("backup", "trash"), time.strftime("%Y-%m-%d"))      # they already ran
+            data["history"][job][0]["at"] = data["ok"][job] = time.time() - hours * 3600
+            data["last"] = dict.fromkeys(hub.DAILY, time.strftime("%Y-%m-%d"))      # they already ran
             store._write(hub._file(), data)
 
 

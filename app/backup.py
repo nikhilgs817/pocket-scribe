@@ -93,5 +93,5 @@ def restore(name: str) -> dict:
         store.write_text(sid, file, data.decode("utf-8").replace("\r\n", "\n"))
         back.add(sid)
     config.save({k: v for k, v in settings.items() if k in config.DEFAULTS})
-    store.recover_interrupted()
+    store.recover_interrupted(go_on=False)
     return {"recordings": len(back), "before": before["name"]}

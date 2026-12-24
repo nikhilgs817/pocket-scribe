@@ -10,13 +10,15 @@ async function api(url, method = 'GET', body) {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'That didn\'t work (' + r.status + ').'); return j;
 }
 const S = {
-  L: null, D: {}, cur: keep('cur') || '', page: 'rec', tab: 'doc', t: 0, rate: 1, theme: keep('theme') || 'system', thin: !!keep('thin'), list: true, find: false, q: '', hits: null, menu: null,
+  L: null, D: {}, cur: keep('cur') || '', page: 'rec', tab: 'doc', t: 0, rate: 1, theme: keep('theme') || 'system', thin: !!keep('thin'), list: true, icon: null, beat: null, find: false, q: '', hits: null, menu: null,
   ask: false, asking: null, edit: null, again: false, toast: null, big: null, flip: null, hidden: false, set: 'ai', open: null, bins: false, days: null, run: {}, done: {}, tq: '', rq: '',
   src: 'screen', mic: keep('mic') || '', mics: [], starting: false, up: null, inbox: null, left: [], o: {}, h: null, hub: null, prov: null, keyof: null, opt: {}, tests: {}, gone: '', says: ''
 };
 
 // ---------- small pieces
 const line = (d, w = 2.2) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const swap = (id, L, on) => `<span class="swap" id="${id}">${L.map(i => `<i class="${i === on ? 'on' : ''}" data-i="${i}">${I[i]}</i>`).join('')}</span>`;
+const turn = (id, on) => { const w = byId(id); if (!w) return; w.classList.add('turn'); for (const i of w.children) i.classList.toggle('on', i.dataset.i === on); };
 const I = {
   fold: line('<rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16M16.500 9.500L14 12l2.500 2.500"/>'), x: line('<path d="M6 6l12 12M18 6L6 18"/>', 2.4), plus: line('<path d="M12 5v14M5 12h14"/>', 2.8),
   moon: line('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'), sun: line('<circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>'),
@@ -51,6 +53,7 @@ const aiOn = () => S.o.llm_provider && S.o.llm_provider !== 'none', aiBad = () =
 const AI = { none: 'No AI', ollama: 'Ollama', openai: 'The model server', anthropic: 'Anthropic', chatgpt: 'OpenAI', gemini: 'Gemini', bridge: 'AI Bridge' }, COMPANY = [['anthropic', 'Anthropic'], ['chatgpt', 'OpenAI'], ['gemini', 'Gemini']];
 
 // ---------- the recordings, in the shape the page draws
+const heart = s => `<button class="heart ${S.beat === s.id ? 'now' : ''}" id="love" aria-pressed="${!!s.loved}" aria-label="Favourite: stays at the top, and clean-up keeps its video" title="Favourite: stays at the top, and clean-up keeps its video" ${go('love')}><svg viewBox="0 0 24 24" aria-hidden="true"><clipPath id="hc"><path d="M12 20.500S3.500 15.600 3.500 9.400A4.600 4.600 0 0 1 12 7a4.600 4.600 0 0 1 8.500 2.400C20.500 15.600 12 20.500 12 20.500z"/></clipPath><g clip-path="url(#hc)"><path class="l" d="M-4 6q4-3 8 0t8 0 8 0 8 0 8 0 8 0 8 0V40H-4z"/></g><path class="o" d="M12 20.500S3.500 15.600 3.500 9.400A4.600 4.600 0 0 1 12 7a4.600 4.600 0 0 1 8.500 2.400C20.500 15.600 12 20.500 12 20.500z"/>${[[-9, -8], [0, -12], [9, -8], [-11, 2], [11, 2]].map(([x, y]) => `<circle class="d" cx="${12 + x / 2}" cy="${9 + y / 3}" r="1.500" style="--x:${x}px;--y:${y}px"/>`).join('')}</svg></button>`;
 const NAMES = ['Audio', 'Transcript', 'Screenshots', 'Summary', 'KT document', 'Invite'];
 const DOING = ['Reading the sound', 'Writing down what was said', 'Finding screen changes', 'Writing the summary', 'Writing the KT document', 'Finishing up'];
 const total = s => (s.step + s.part) / 6;
@@ -108,9 +111,9 @@ function item(s) {
 const usesPhone = () => !!(S.o.phone_recordings_folder || S.L?.some(s => s.origin === 'phone')), driveOff = () => S.h && !S.h.drive_ok;
 function rail() {
   if (!S.L) return `<div class="scroll load"><ul>${[1, 2, 3, 4, 5].map(() => `<li class="it"><span class="wv sk"></span><span class="grow"><b class="sk">Loading the title</b><small class="sk">Loading</small></span></li>`).join('')}</ul></div>`;
-  const G = [['Needs you', s => s.st === 'waiting' || s.st === 'stopped'], ['Working', s => s.st === 'working'], ['Ready', s => s.st === 'ready']];
+  const G = [['Needs you', s => s.st === 'waiting' || s.st === 'stopped'], ['Working', s => s.st === 'working'], ['Favourites', s => s.st === 'ready' && s.loved], ['Ready', s => s.st === 'ready' && !s.loved]];
   const body = G.map(([n, f]) => { const h = S.L.filter(f).map(item).join(''); return h && `<h2>${n}</h2><ul>${h}</ul>`; }).join(''), off = driveOff(), lost = off && usesPhone();
-  return `${btn('Add a recording', go('page', 'add'), 'addb', 'go', I.plus)}
+  return `${btn('Add a recording', go('page', 'add'), 'addb', S.page === 'add' ? '' : 'go', I.plus)}
   <div class="scroll">${body || (S.q.trim() ? (S.hits ? `<div class="empty"><p>Nothing was said or named “${esc(S.q.trim())}”.</p></div>` : '') : '<div class="empty"><p>Your recordings show up here.</p></div>')}</div>
   <div class="phone">${lost ? '<i class="st warn" style="margin-inline:13px"></i>' : I.phone}<span class="grow"><b>${lost ? 'Drive folder not found' : 'From your phone'}</b><small>${lost ? 'Phone recordings can\'t arrive' : off ? `<button class="lnk" id="phset" ${go('set', 'phone')}>Set it up</button>` : S.o.auto_process_phone ? 'New ones start by themselves' : 'New ones wait for you'}</small></span>${off ? '' : sw('auto_process_phone', 'Start new phone recordings by themselves')}</div>
   <button class="it fold" id="fold" ${go('fold')} aria-label="${S.thin ? 'Unfold the list' : 'Fold the list'}">${I.fold}<span>Fold to waves</span></button>`;
@@ -120,11 +123,11 @@ function rail() {
 const N = 150;
 function band(s) {
   const work = s.st === 'working' || s.st === 'stopped', d = det(s), more = `<button class="btn" id="mor" ${go('menu', 'more')} aria-label="More">${I.more}</button>`;
-  const acts = s.st === 'ready' ? `${aiOn() ? btn('Ask', go('ask'), 'askb', '', I.chat) : ''}${btn('Export', go('menu', 'export'), 'exp', '', I.up)}${more}` : s.st === 'working' ? btn('Stop', go('stop'), 'stop') : more;
+  const acts = s.st === 'ready' ? `${heart(s)}${aiOn() ? btn('Ask', go('ask'), 'askb', '', I.chat) : ''}${btn('Export', go('menu', 'export'), 'exp', '', I.up)}${more}` : s.st === 'working' ? btn('Stop', go('stop'), 'stop') : more;
   const w = `<div class="wave ${work ? 'work' : ''}" id="wave" ${work ? '' : `role="slider" tabindex="0" aria-label="Position in the recording" aria-valuemin="0" aria-valuemax="${Math.round(s.len)}" aria-valuenow="0"`}><div class="bars">${barsOf(s.peaks || Array(N).fill(24))}</div>${work ? '' : chaps(d).slice(1).map(c => `<span class="cm" style="left:${Math.min(100, c.t / (s.len || 1) * 100)}%"></span>`).join('') + '<span class="hd2" id="head2"></span>'}</div>`;
   const meta = [when(s.created), s.len ? mins(s.len) : '', s.origin === 'phone' ? 'From your phone' : s.source === 'webcam' ? 'Recorded on this PC' : 'From this PC', s.bytes ? size(s.bytes) : s.video_gone ? 'Video cleaned up' : ''].filter(Boolean).join(', ');
   return `<div class="hd"><button class="btn back" id="back" ${go('back')} aria-label="Back to the list">${I.back}</button><div class="grow"><h1 id="ttl" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Title, click to rename">${esc(s.title)}</h1><p>${meta}${s.video_goes ? `. The video goes on ${day(s.video_goes)}. <button class="lnk" id="kv" ${go('keepvideo')}>Keep it</button>` : ''}</p></div><div class="acts">${acts}</div></div>
-  <div class="tl">${work ? '<span class="time" id="pct"></span>' : `<button class="play" id="play" ${go('play')} aria-label="Play" ${s.video ? '' : 'disabled'}>${I.play}</button>`}${w}<span class="time" id="clk">${work ? '' : `<b>${clock(S.t)}</b> <span>${clock(s.len)}</span>`}</span>
+  <div class="tl">${work ? '<span class="time" id="pct"></span>' : `<button class="play" id="play" ${go('play')} aria-label="Play" ${s.video ? '' : 'disabled'}>${swap('plai', ['play', 'pause'], 'play')}</button>`}${w}<span class="time" id="clk">${work ? '' : `<b>${clock(S.t)}</b> <span>${clock(s.len)}</span>`}</span>
   ${work ? `<ol class="steps">${NAMES.map((n, i) => `<li class="${i < s.step ? 'd' : i === s.step && s.st === 'working' ? 'r' : ''}"><i>${i < s.step ? I.tick : ''}</i><span>${n}</span></li>`).join('')}</ol>` : ''}</div>`;
 }
 function under(s) {
@@ -139,7 +142,7 @@ const noAi = what => `<div class="empty"><h2>No ${what} yet</h2><p>${aiOn() ? 'T
 const V = {
   doc: s => { const d = det(s), bad = s.runbook?.state === 'error' ? `<p class="err">${esc(s.runbook.error)}</p>` : '';
     if (!d.doc.length) return `${noAi('KT document')}${bad}${aiOn() ? btn(bad ? 'Try again' : 'Write the document', go('rewrite'), 'rew', 'go') : btn('Choose an AI', go('set', 'ai'), 'cai', 'go')}</div>`;
-    return `${bad}${S.again ? `<div class="edit2 rule" id="againp"><label class="lab" for="how">What should change?</label><textarea class="txt" id="how" placeholder="For the on-call team. Focus on the renewal steps and the way back."></textarea><div class="acts">${btn('Write it again', go('rewrite'), 'rew', 'go')}${btn('Cancel', go('again'), 'noag')}</div><p class="small">You can go back to this version afterwards.</p></div>` : `<div class="bar2"><p>Click a section to change it. Saved as you type.</p><span class="grow"></span>${d.prev ? btn('Previous version', go('prev'), 'prv') : ''}${btn('Copy', go('copy', 'doc'), 'cpd', '', I.copy)}${aiOn() ? btn('Write again', go('again'), 'ag', '', I.again) : ''}</div>`}
+    return `${bad}${S.again ? `<div class="edit2 rule" id="againp" data-ask><label class="lab" for="how">What should change?</label><textarea class="txt" id="how" placeholder="For the on-call team. Focus on the renewal steps and the way back."></textarea><div class="acts">${btn('Write it again', go('rewrite'), 'rew', 'go')}${btn('Cancel', go('again'), 'noag')}</div><p class="small">You can go back to this version afterwards.</p></div>` : `<div class="bar2"><p>Click a section to change it. Saved as you type.</p><span class="grow"></span>${d.prev ? btn('Previous version', go('prev'), 'prv') : ''}${btn('Copy', go('copy', 'doc'), 'cpd', '', I.copy)}${aiOn() ? btn('Write again', go('again'), 'ag', '', I.again) : ''}</div>`}
     ${d.doc.map(([h, b], i) => S.edit === i ? `<div class="sec edit2"><label class="lab" for="edt">${esc(h || 'Document')}</label><textarea class="txt" id="edt" rows="${Math.min(22, b.split('\n').length + 3)}">${esc(b)}</textarea><div class="acts">${btn('Done', go('edit', -1), 'edd', 'go')}</div></div>` : `<div class="sec" ${go('edit', i)}><h2>${esc(h)}</h2>${md(b, s)}<button class="btn ed" id="ed${i}" ${go('edit', i)} aria-label="Edit ${esc(h || 'the document')}">Edit</button></div>`).join('')}`; },
   sum: s => { const x = det(s).sum || {}, box = (t, L) => L?.length ? `<section><h2>${t}</h2><ul class="lst">${L.map(p => `<li>${inl(p)}</li>`).join('')}</ul></section>` : ''; if (!x.summary) return `${noAi('summary')}${aiOn() ? btn('Write the summary', go('redo', 'summary'), 'wsum', 'go') : btn('Choose an AI', go('set', 'ai'), 'cai', 'go')}</div>`; return `${String(x.summary).split(/\n\s*\n/).map(p => `<p class="sum">${inl(p)}</p>`).join('<br>')}<div class="g2">${box('Key points', x.key_points)}${box('To do', x.action_items)}${box('Still open', x.open_questions)}${x.systems?.length ? `<section><h2>Systems</h2><p>${x.systems.map(esc).join(', ')}</p></section>` : ''}</div>`; },
   txt: s => { const d = det(s), C = chaps(d), q = S.tq.trim(), re = q && new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); let c = 0; const n = re ? d.text.reduce((a, l) => a + (l.text.match(re) || []).length, 0) : 0;
@@ -193,28 +196,34 @@ function add() {
 
 // ---------- Automation Hub
 const runBtn = (k, label = 'Run now') => S.run[k] || S.hub?.jobs[k]?.running ? `<button class="btn prog run2" disabled aria-label="Working"><span>${label}</span></button>` : S.done[k] ? `<button class="btn tickb run2" disabled aria-label="Done">${I.tick}</button>` : btn(label, go('run', k), 'run-' + k, 'run2');
-const JI = { pick: 'phone', doc: 'doc', invite: 'cal', drive: 'drive', backup: 'box', update: 'again' };
+const JI = { pick: 'phone', retry: 'spark', backup: 'box', test: 'eye', update: 'again', trash: 'bin', videos: 'cam', leftovers: 'copy', log: 'look', doc: 'doc', invite: 'cal', drive: 'drive', carry: 'play' };
+const JOBS = [['On a schedule', ['pick', 'retry', 'backup', 'test', 'update', 'trash', 'videos', 'leftovers', 'log']], ['When a recording needs it', ['doc', 'invite', 'drive', 'carry']]];
+const SHORT = { backup: 'Backup', test: 'Backup test', trash: 'Trash', videos: 'Old videos', leftovers: 'Leftovers', update: 'Update' };
 function dayLine(h) {
   const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate()) / 1000, x = t => (t - mid) / 86400 * 100, M = [], phone = [];
-  for (const [k, j] of Object.entries(h.jobs)) for (const r of j.history) if (r.at >= mid) { if (k === 'pick') phone.push(r); else if (['backup', 'trash', 'videos', 'update'].includes(k)) M.push({ p: x(r.at), t: ({ backup: 'Backup', trash: 'Trash', videos: 'Old videos', update: 'Update' })[k] + (r.ok ? ', ' : ' failed, ') + hour(new Date(r.at * 1000)), c: '' }); }
+  for (const [k, j] of Object.entries(h.jobs)) for (const r of j.history) if (r.at >= mid) { if (k === 'pick') phone.push(r); else if (SHORT[k]) M.push({ p: x(r.at), t: SHORT[k] + (r.ok ? ', ' : ' failed, ') + hour(new Date(r.at * 1000)), c: '' }); }
   if (phone.length) M.push({ p: x(phone[0].at), t: phone.length + ' from the phone', c: '' });
-  for (const k of ['backup', 'trash', 'videos', 'update']) { const j = h.jobs[k], [H, m] = j.time.split(':'), p = (+H + m / 60) / 24 * 100; if (j.on && p > x(now / 1000) && (j.day == null || (j.day + 1) % 7 === now.getDay())) M.push({ p, t: j.name + ', ' + at(j.time), c: 'o' }); }
+  for (const k in SHORT) { const n = h.jobs[k].next; if (n && x(n) < 100) M.push({ p: x(n), t: SHORT[k] + ', ' + hour(new Date(n * 1000)), c: 'o' }); }
   M.push({ p: x(now / 1000), t: 'Now', c: 'now' }); M.sort((a, b) => a.p - b.p);
   let low = -99, high = -99; const gap = 14000 / Math.max(300, byId('main').clientWidth - 60);
   return `<div class="hubday" role="img" aria-label="Today's jobs on a line from midnight to midnight"><div class="ax"><i style="width:${x(now / 1000).toFixed(1)}%"></i></div>${M.map(m => { const p = Math.min(100 - gap / 2, Math.max(gap / 2, m.p)), row = p - low > gap ? 'low' : p - high > gap ? 'high' : ''; if (row === 'low') low = p; if (row === 'high') high = p; return `<b class="${m.c}" style="left:${m.p}%"></b>${row ? `<span class="${row === 'high' ? 'u' : ''}" style="left:${p}%">${esc(m.t)}</span>` : ''}`; }).join('')}</div>`;
 }
 function hub() {
   const h = S.hub; if (!h) return V0.load().replace('Opening your recordings', 'Opening the Automation Hub');
-  const J = h.jobs, mid = new Date().setHours(0, 0, 0, 0) / 1000, bad = Object.values(J).filter(j => j.history[0]?.ok === false && j.history[0].at >= mid), any = Object.values(J).some(j => j.history[0]?.at >= mid);
-  const every = s => s < 60 ? `Every ${s} s` : `Every ${s / 60} min`, time = k => ({ pick: () => every(h.phone.every), update: () => 'Every Sunday, ' + at(J.update.time), backup: () => 'Every night, ' + at(J.backup.time) })[k]?.() || 'After each recording';
-  const last = j => { const r = j.history[0]; return !r ? 'Not needed yet' : r.ok ? `Worked ${when(r.at).replace(/^Today/, 'today')}: ${esc(r.text)}` : `Failed ${when(r.at).replace(/^Today/, 'today')}: ${esc(r.text)}`; };
-  const row = k => { const j = J[k], open = S.open === k; return `<div class="job ${j.on ? '' : 'off'}"><div class="jr">${swi('j-' + k, j.on, j.name, go('jobsw', k))}<span class="ji">${I[JI[k]]}</span><div><b>${esc(j.name)}</b><p>${esc(j.about)}</p></div><div class="last ${j.history[0]?.ok === false ? 'bad' : ''}"><span class="tm">${I.clock}${j.on ? time(k) : 'Off'}</span><br>${last(j)}</div>${runBtn(k)}<button class="lnk dt more" id="h-${k}" ${go('hist', k)} aria-expanded="${open}">History ${I.down}</button></div>${open ? `<div class="hist">${j.time ? `<label class="at">Time <input class="txt hm" type="time" id="jt-${k}" data-job="${k}" value="${j.time}"></label>` : ''}${j.history.slice(0, 12).map(r => `<time>${when(r.at)}</time><span class="${r.ok ? '' : 'err'}">${esc(r.text)}</span>`).join('') || '<span class="at">Nothing yet</span>'}</div>` : ''}</div>`; };
-  const sp = h.space, all = sp.media + sp.pictures + sp.text, share = n => Math.max(2, Math.round(n / (all || 1) * 100)), days = S.days ?? h.videos.days, T = h.trash;
-  return `<div class="grid plain"><section class="band"><div class="hd"><div class="grow"><h1 class="fix">${bad.length ? `${many(bad.length, 'job')} didn't work today` : any ? 'Everything worked today' : 'Nothing has run yet today'}</h1><p>${h.next ? `Next: ${esc(h.next.name.toLowerCase())}, ${when(h.next.at).replace(/^Today, /, 'at ')}` : 'Nothing is planned'}</p></div><div class="acts">${S.run.restart ? '<button class="btn prog" disabled aria-label="Restarting"><span>Restart</span></button>' : btn('Restart', go('restart'), 'rst')}</div></div>${dayLine(h)}</section>
-  <div class="body side hubg"><section class="pane box"><div class="hd"><h2>What it does by itself</h2><p>Command Center shows the same jobs</p></div><div class="jobs">${Object.keys(JI).map(row).join('')}</div></section>
+  const J = h.jobs, mid = new Date().setHours(0, 0, 0, 0) / 1000, failed = j => j.history[0]?.ok === false, wrong = j => j.missed || failed(j), bad = Object.values(J).filter(wrong), any = Object.values(J).some(j => j.history[0]?.at >= mid);
+  const small = v => v.replace(/^(Today|Yesterday)/, x => x.toLowerCase()), every = s => s < 60 ? `Every ${s} s` : `Every ${s / 60} min`, time = k => ({ pick: () => every(h.phone.every), retry: () => 'Every 2 min', update: () => 'Every Sunday, ' + at(J.update.time), test: () => 'First night of the month, ' + at(J.test.time), carry: () => 'When Pocket Scribe starts' })[k]?.() || (J[k].time ? 'Every day, ' + at(J[k].time) : 'After each recording');
+  const ago = t => { const m = Math.round(Date.now() / 60000 - t / 60); return m < 1 ? 'less than a minute ago' : m < 60 ? `${m} min ago` : small(when(t)); };
+  const last = j => { const r = j.history[0], ok = j.ok ? small(when(j.ok)) : ''; return j.missed ? `Didn't run${j.due ? `. It was due ${small(when(j.due))}` : ''}. ${ok ? `Last worked ${ok}` : 'It never worked yet'}` : !r ? j.ok ? `Last looked ${ago(j.ok)}, nothing to do` : j.time ? 'Hasn\'t run yet' : 'Not needed yet' : !r.ok ? `Failed ${small(when(r.at))}: ${esc(r.text.replace(/\.$/, ''))}. ${ok ? `Last worked ${ok}` : 'It never worked yet'}` : `Worked ${small(when(r.at))}: ${esc(r.text)}${j.ok - r.at > 5 ? `. Last looked ${ago(j.ok)}` : ''}`; };
+  const days = S.days ?? h.videos.days, step = `<div class="step"><button class="ico" id="dm" ${go('days', -30)} aria-label="Fewer days">−</button><output class="num">after ${days} days</output><button class="ico" id="dp" ${go('days', 30)} aria-label="More days">+</button></div>`;
+  const look = k => { const R = S.look?.job === k && S.look; if (!R) return '<div class="hist"><div class="wait at"><span>Looking, nothing is deleted</span></div></div>'; const n = R.groups.reduce((a, g) => a + g.count, 0);
+    return `<div class="hist look" id="asked"><p class="at"><b>${n ? `It would delete ${many(n, 'file')} now, ${size(R.groups.reduce((a, g) => a + g.bytes, 0))}` : 'It would delete nothing now'}</b></p>${k === 'videos' ? `<div class="at">${step}<span>Each one is marked a week before it goes.</span></div>` : ''}<ul class="rows at">${R.groups.map(g => `<li><span><b>${esc(g.name)}</b>${esc(g.about)}${g.examples.length ? `<small>${g.examples.map(esc).join(', ')}${g.count > g.examples.length ? ` and ${g.count - g.examples.length} more` : ''}</small>` : ''}</span><span class="num">${g.count ? `${g.count}, ${size(g.bytes)}` : 'None'}</span></li>`).join('')}</ul><div class="at acts">${btn('Turn it on', go('rule', k, 1), 'rul', 'go')}${btn('Leave it off', go('hist', k), 'rux')}</div></div>`; };
+  const row = k => { const j = J[k], open = S.open === k, ask = j.reviewed === false; return `<div class="job ${j.on ? '' : 'off'}"><div class="jr">${swi('j-' + k, j.on, j.name, go('jobsw', k))}<span class="ji">${I[JI[k]]}</span><div><b>${esc(j.name)}</b><p>${esc(j.about)}</p></div><div class="last ${wrong(j) ? 'bad' : ''}"><span class="tm">${I.clock}${j.on ? time(k) : ask ? 'Off until you have seen what it deletes' : 'Off'}</span>${ask ? '' : `<span>${last(j)}</span>`}</div>${ask ? btn('Review', go('look', k), 'look-' + k, 'run2') : runBtn(k)}${ask ? '<span class="more"></span>' : `<button class="lnk dt more" id="h-${k}" ${go('hist', k)} aria-expanded="${open}">History ${I.down}</button>`}</div>${!open ? '' : ask ? look(k) : `<div class="hist">${j.time ? `<label class="at">Time <input class="txt hm" type="time" id="jt-${k}" data-job="${k}" value="${j.time}"></label>` : ''}${k === 'videos' ? `<div class="at">${step}${days !== h.videos.days ? btn('Save', go('rule', k, 1), 'ruls', 'go') : ''}</div>` : ''}${j.history.slice(0, 12).map(r => `<time>${when(r.at)}</time><span class="${r.ok ? '' : 'err'}">${esc(r.text)}</span>`).join('') || '<span class="at">Nothing yet</span>'}</div>`}</div>`; };
+  const sp = h.space, all = sp.media + sp.pictures + sp.text, share = n => Math.max(2, Math.round(n / (all || 1) * 100)), T = h.trash, W = h.to_send, mine = (k, name, text, ctl) => fact(name, `${text}<small>${J[k].ok ? `Last done ${small(when(J[k].ok))}` : 'Not done yet'}</small>`, ctl), going = label => `<button class="btn prog" disabled aria-label="Working"><span>${label}</span></button>`;
+  return `<div class="grid plain"><section class="band"><div class="hd"><div class="grow"><h1 class="fix">${bad.length ? `${many(bad.length, 'job')} ${bad.length === 1 ? 'needs' : 'need'} a look` : any ? 'Everything worked today' : 'Nothing has run yet today'}</h1><p>${bad.length ? bad.map(j => esc(j.name)).join(', ') : h.next ? `Next: ${esc(h.next.name.toLowerCase())}, ${when(h.next.at).replace(/^Today, /, 'at ')}` : 'Nothing is planned'}</p></div></div>${dayLine(h)}</section>
+  <div class="body side hubg"><section class="pane box"><div class="hd"><h2>What it does by itself</h2><p>Command Center shows the same jobs</p></div>${JOBS.map(([name, L]) => `<h3 class="jh">${name}</h3><div class="jobs">${L.map(row).join('')}</div>`).join('')}</section>
+  <div class="stack"><section class="pane box"><h2>Started by you</h2><ul class="facts">${mine('send', 'Follow-up invite', W.length ? `${many(W.length, 'invite')} ${W.length === 1 ? 'is' : 'are'} waiting for you to send. Next: ${esc(W[0].title)}` : 'No invite is waiting', W.length ? btn('Open', go('sendit', W[0].id), 'snd', 'go') : '')}${mine('restore', 'Restore a backup', h.backups.length ? 'Pick a night to go back to' : 'There is no backup yet', !h.backups.length ? '' : S.run.restore ? going('Choose') : btn('Choose', go('menu', 'restore'), 'rsb'))}${mine('restart', 'Restart', 'Recordings carry on after it', S.run.restart ? going('Restart') : btn('Restart', go('restart'), 'rst'))}${mine('reset', 'Reset settings', 'Backs up first. Recordings, keys and the AI stay', S.run.reset ? going('Reset') : btn('Reset', go('run', 'reset'), 'rse'))}</ul></section>
   <section class="pane box"><div><h2>Space</h2><p class="big" style="margin-top:6px">${size(all)}</p></div><div class="disk" role="img" aria-label="Videos ${size(sp.media)}, screenshots ${size(sp.pictures)}, text and backups ${size(sp.text)}"><i style="--c:var(--c1);flex:${share(sp.media)}"></i><i style="--c:var(--c2);flex:${share(sp.pictures)}"></i><i style="--c:var(--c3);flex:${share(sp.text)}"></i></div><ul class="parts" style="flex:none"><li style="--c:var(--c1)"><i></i>Videos and sound<b>${size(sp.media)}</b></li><li style="--c:var(--c2)"><i></i>Screenshots<b>${size(sp.pictures)}</b></li><li style="--c:var(--c3)"><i></i>Text, settings and backups<b>${size(sp.text)}</b></li></ul>
-  <div class="rule"><b>${h.videos.on ? 'Old videos are cleaned up' : 'Clean up old videos?'}</b><p>The video goes, a week after it is marked. The document, transcript and screenshots stay for good.</p><div class="step"><button class="ico" id="dm" ${go('days', -30)} aria-label="Fewer days">−</button><output class="num">after ${days} days</output><button class="ico" id="dp" ${go('days', 30)} aria-label="More days">+</button></div>${h.videos.on ? `<p class="line"><i class="st good"></i>Every night, ${at(J.videos.time)}. ${J.videos.history[0] ? esc(J.videos.history[0].text) + '.' : ''}</p><div class="acts">${days !== h.videos.days ? btn('Save', go('rule', 1), 'ruls', 'go') : ''}${btn('Turn off', go('rule', ''), 'rul')}</div>` : btn('Turn on this rule', go('rule', 1), 'rul', 'go')}</div>
-  <ul class="facts">${fact('Trash', T.length ? `${many(T.length, 'recording')}, deleted after 30 days` : 'Empty', T.length ? `<button class="lnk" id="trs" ${go('bins')} aria-expanded="${S.bins}">${S.bins ? 'Hide' : 'Show'}</button><button class="btn hold" id="trh" data-hold="trash"><span>Hold to empty</span><i>${I.tick}Emptied</i></button>` : '')}${S.bins && T.length ? `<li class="wrap"><ul class="rows">${T.map(m => `<li><span><b>${esc(m.title)}</b>Deleted ${when(m.trashed).toLowerCase()}</span>${btn('Put back', go('untrash', m.id), 'ut-' + m.id)}</li>`).join('')}</ul></li>` : ''}${fact('Restore a backup', h.backups.length ? 'Pick a night to go back to' : 'There is no backup yet', !h.backups.length ? '' : S.run.restore ? '<button class="btn prog" disabled aria-label="Restoring"><span>Choose</span></button>' : btn('Choose', go('menu', 'restore'), 'rsb'))}${fact('Reset settings', 'Backs up first. Recordings, keys and the AI stay', S.run.reset ? '<button class="btn prog" disabled aria-label="Resetting"><span>Reset</span></button>' : btn('Reset', go('run', 'reset'), 'rse'))}</ul></section></div></div>`;
+  <ul class="facts">${fact('Trash', T.length ? `${many(T.length, 'recording')}, deleted after 30 days` : 'Empty', T.length ? `<button class="lnk" id="trs" ${go('bins')} aria-expanded="${S.bins}">${S.bins ? 'Hide' : 'Show'}</button><button class="btn hold" id="trh" data-hold="trash"><span>Hold to empty</span><i>${I.tick}Emptied</i></button>` : '')}${S.bins && T.length ? `<li class="wrap"><ul class="rows">${T.map(m => `<li><span><b>${esc(m.title)}</b>Deleted ${when(m.trashed).toLowerCase()}</span>${btn('Put back', go('untrash', m.id), 'ut-' + m.id)}</li>`).join('')}</ul></li>` : ''}</ul></section></div></div></div>`;
 }
 
 // ---------- settings
@@ -244,10 +253,21 @@ const settings = () => `<div class="setg"><nav class="pane setn" aria-label="Set
 
 // ---------- drawing: a part is only replaced when it changed
 const drawn = {};
-function part(id, html, keepTop) { const b = byId(id); if (!b || (drawn[id] === html && b.childNodes.length)) return false; const v = keepTop && b.querySelector('#view'), a = b.scrollTop, c = v ? v.scrollTop : 0, open = $$('details[open]', b).map(d => d.id); drawn[id] = html; b.innerHTML = html; for (const d of open) { const e = byId(d); if (e) e.open = true; } if (keepTop) { b.scrollTop = a; const w = b.querySelector('#view'); if (w) w.scrollTop = c; } return true; }
+// `flip` and `now` start an animation once, so they don't count as a change: the next draw must not cut it short
+const once = h => h.replace(/(class="(?:sw|heart) )(?:flip|now)"/g, '$1"');
+function part(id, html, keepTop) { const b = byId(id); if (!b || (drawn[id] === once(html) && b.childNodes.length)) return false; const v = keepTop && b.querySelector('#view'), a = b.scrollTop, c = v ? v.scrollTop : 0, open = $$('details[open]', b).map(d => d.id); drawn[id] = once(html); b.innerHTML = html; for (const d of open) { const e = byId(d); if (e) e.open = true; } if (keepTop) { b.scrollTop = a; const w = b.querySelector('#view'); if (w) w.scrollTop = c; } return true; }
 const glide = (box, was) => { const c = box && $('[aria-current]', box), l = box && $('.lens', box); if (!l) return; if (was) { l.style.transform = was[0]; l.style.width = was[1]; l.offsetWidth; } if (c) { l.style.transform = `translateX(${c.offsetLeft}px)`; l.style.width = c.offsetWidth + 'px'; if (box.scrollWidth > box.clientWidth) box.scrollLeft = c.offsetLeft - 40; } };
 const lensOf = q => { const l = $(q + ' .lens'); return l && l.style.width ? [l.style.transform, l.style.width] : null; };
+// while something on the page needs a yes, a light stays on it and everything else steps back
+const light = document.createElement('div'); light.className = 'spot'; root.append(light);
+function spot() {
+  const e = byId('asked')?.closest('.job') || $('[data-ask]'), m = byId('main'); light.classList.toggle('on', !!e); if (!e) return;
+  const q = e.getBoundingClientRect(), o = root.getBoundingClientRect(), r = m.getBoundingClientRect(), y = Math.max(q.top, r.top), h = Math.min(q.bottom, r.bottom) - y;
+  Object.assign(light.style, { left: q.left - o.left - 4 + 'px', top: y - o.top - 4 + 'px', width: q.width + 8 + 'px', height: Math.max(0, h) + 8 + 'px' });
+}
 let place = '', viewKey = '';
+// a page is revealed the first time it is seen, and is simply there every time after
+const seen = new Set(), first = k => !seen.has(k) && !!seen.add(k);
 const theme = () => S.theme === 'system' ? (dark.matches ? 'dark' : 'light') : S.theme;
 // someone is typing in this part: a refresh from the server waits until they are done
 const typing = box => { const f = document.activeElement; return f && box?.contains(f) && (f.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)); };
@@ -263,7 +283,8 @@ function draw(auto) {
   byId('shell').className = 'shell' + (S.thin ? ' thin' : '') + (S.list ? ' list' : '');
   const a = document.activeElement, focus = a?.id, s = S.page === 'rec' ? cur() : null, typed = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'time' && a.type !== 'date' && a.type !== 'number' && [a.selectionStart, a.selectionEnd, a.value];
   const navs = [['rec', 'Recordings'], ['hub', 'Automation Hub'], ['set', 'Settings']], nl = lensOf('.nav'), on = S.page === 'add' ? 'rec' : S.page, ai = !S.h ? ['off', 'Looking for the AI'] : aiBad() ? ['bad', 'AI not answering'] : aiOn() ? ['good', 'AI ready'] : ['off', 'No AI'];
-  if (part('hdr', `<div class="brand"><i class="logo once" id="lg"></i><em>Pocket Scribe</em></div><nav class="nav" aria-label="Main"><i class="lens"></i>${navs.map(([k, t]) => `<button id="n-${k}" ${go('page', k)} ${on === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><span class="grow"></span>${REC.on && S.page !== 'add' ? `<button class="ai" id="recgoing" ${go('page', 'add')}><i class="dot"></i><span>Recording</span></button>` : ''}<button class="ai" id="aib" ${go('set', 'ai')} aria-label="${ai[1]}"><i class="st ${ai[0]}"></i><span>${ai[1]}</span></button><div class="find ${S.find ? 'open' : ''}" role="search"><button id="fnd" ${go('find')} aria-label="Search everything that was said" aria-expanded="${S.find}">${I.lens}</button><input id="q" placeholder="Search what was said" aria-label="Search what was said" autocomplete="off"></div><button class="ico" id="thm" ${go('theme', theme() === 'dark' ? 'light' : 'dark')} aria-label="${theme() === 'dark' ? 'Light' : 'Dark'} theme">${theme() === 'dark' ? I.sun : I.moon}</button>`)) { byId('q').value = S.q; glide($('.nav'), nl); }
+  if (part('hdr', `<div class="brand"><i class="logo once" id="lg"></i><em>Pocket Scribe</em></div><nav class="nav" aria-label="Main"><i class="lens"></i>${navs.map(([k, t]) => `<button id="n-${k}" ${go('page', k)} ${on === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><span class="grow"></span>${REC.on && S.page !== 'add' ? `<button class="ai" id="recgoing" ${go('page', 'add')}><i class="dot"></i><span>Recording</span></button>` : ''}<button class="ai" id="aib" ${go('set', 'ai')} aria-label="${ai[1]}"><i class="st ${ai[0]}"></i><span>${ai[1]}</span></button><div class="find ${S.find ? 'open' : ''}" role="search"><button id="fnd" ${go('find')} aria-label="Search everything that was said" aria-expanded="${S.find}">${I.lens}</button><input id="q" placeholder="Search what was said" aria-label="Search what was said" autocomplete="off"></div><button class="ico" id="thm" ${go('theme', theme() === 'dark' ? 'light' : 'dark')} aria-label="${theme() === 'dark' ? 'Light' : 'Dark'} theme">${swap('thmi', ['sun', 'moon'], S.icon || (theme() === 'dark' ? 'sun' : 'moon'))}</button>`)) { byId('q').value = S.q; glide($('.nav'), nl); }
+  if (S.icon) { S.icon = null; byId('thmi').offsetWidth; turn('thmi', theme() === 'dark' ? 'sun' : 'moon'); }
   const top = $('.rail .scroll')?.scrollTop || 0; if (part('rail', rail()) && $('.rail .scroll')) $('.rail .scroll').scrollTop = top;
 
   const main = byId('main'), here = S.page + (S.page === 'rec' ? (s?.id || 'none') + (s?.st || '') + !S.L : S.page === 'set' ? S.set : ''), moved = here !== place, bar = alertBar(s), tl = lensOf('.tabs');
@@ -278,8 +299,8 @@ function draw(auto) {
     if (!typing(byId('band'))) part('band', band(s));
     part('under', under(s));
     const vk = here + S.tab, o = byId('out');
-    if (!(auto && typing(o))) { if (part('out', out(s), vk === viewKey)) { glide($('.tabs'), moved ? null : tl); fed = 0; if (vk !== viewKey) { byId('view')?.classList.add('in'); } } viewKey = vk; }
-    if (moved) { $('.wave')?.classList.add('enter'); main.scrollTop = 0; }
+    if (!(auto && typing(o))) { if (part('out', out(s), vk === viewKey)) { glide($('.tabs'), moved ? null : tl); fed = 0; if (vk !== viewKey && first('tab' + S.tab)) byId('view')?.classList.add('in'); } viewKey = vk; }
+    if (moved) { if (first('wave')) $('.wave')?.classList.add('enter'); main.scrollTop = 0; }
     if (wide) chatPart('askp', askPanel(s));
     if (!player.el.poster && det(s).frames?.[0] && player.id === s.id) player.el.poster = url(s, '/frames/' + det(s).frames[0].id + '.jpg');
     paint(true);
@@ -288,15 +309,16 @@ function draw(auto) {
     const page = S.page === 'rec' ? (S.L ? V0.empty() : V0.load()) : S.page === 'add' ? add() : S.page === 'hub' ? hub() : settings();
     if (!(auto && typing(main)) && part('main', bar + page, !moved) && moved) main.scrollTop = 0;
     if (S.page === 'add' && REC.on) recView();
+    if (moved && (S.page !== 'hub' || S.hub) && first(S.page)) { main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 900); }
   }
   place = here;
   const pop = S.ask && s?.st === 'ready' && aiOn() && !$('.cols .askp');
-  if (pop !== !!byId('askover')) { byId('over').innerHTML = pop ? '<section class="pane askp over" id="askover" role="dialog" aria-label="Ask this recording"></section>' : ''; delete drawn.askover; }
+  if (pop !== !!byId('askover')) { byId('over').innerHTML = pop ? '<div class="veil" data-do="ask"></div><section class="pane askp over" id="askover" role="dialog" aria-label="Ask this recording"></section>' : ''; delete drawn.askover; }
   if (pop) chatPart('askover', askPanel(s, 1));
-  part('pop', (S.big && s ? picture(s) : '') + (S.menu ? menu(s) : '') + (S.toast ? `<div class="toast ${S.toast.bad ? 'bad' : ''}">${S.toast.ok ? I.tick : ''}<span>${esc(S.toast.text)}</span>${S.toast.undo ? `<button id="undo" ${go('undo')}>Undo</button>` : ''}</div>` : ''));
+  part('pop', (S.big && s ? picture(s) : '') + (S.menu ? menu(s) : '') + (S.toast ? `<div class="toast ${S.toast.bad ? 'bad' : ''}">${S.toast.ok ? `<i class="tk">${I.tick}</i>` : ''}<span>${esc(S.toast.text)}</span>${S.toast.undo ? `<button id="undo" ${go('undo')}>Undo</button>` : ''}</div>` : ''));
   if (S.menu) { const m = $('.menu'), b = byId(S.menu.at); if (!b) { S.menu = null; return draw(); } const r = b.getBoundingClientRect(), R = root.getBoundingClientRect(), x = Math.min(Math.max(10, r.right - R.left - 268), R.width - 278), y = r.bottom - R.top + 8, up = y + m.offsetHeight > R.height; m.style.left = x + 'px'; m.style.top = (up ? Math.max(10, r.top - R.top - m.offsetHeight - 8) : y) + 'px'; m.style.transformOrigin = `${r.left - R.left + r.width / 2 - x}px ${up ? '100%' : '0'}`; if (!m.contains(document.activeElement)) $('button', m).focus({ preventScroll: true }); }
   else if (focus && document.activeElement?.id !== focus) { const f = byId(focus); if (f) { if (typed && f.value !== undefined) f.value = typed[2]; f.focus({ preventScroll: true }); if (typed && typed[0] != null) f.setSelectionRange(typed[0], typed[1]); } }
-  S.flip = null;
+  S.flip = S.beat = null; spot();
 }
 function chatPart(id, html) { const c = byId('chat'), low = !c || c.scrollHeight - c.scrollTop - c.clientHeight < 60, v = byId('askq')?.value; if (part(id, html)) { if (v) byId('askq').value = v; if (low) byId('chat').scrollTop = 1e6; } }
 function picture(s) {
@@ -305,7 +327,8 @@ function picture(s) {
 }
 function menu(s) {
   const d = s && det(s), doc = d?.doc?.length, k = S.menu.k;
-  const L = k === 'export' ? [...(doc ? [['copydoc', 'Copy the document', 'for Word or email'], 0, ['get', 'KT document', 'Word', 'runbook.docx'], ['get', 'KT document', 'PDF', 'runbook.pdf'], ['get', 'KT document', 'Markdown', 'runbook.md']] : []), ...(d.inv ? [['get', 'Invite', 'calendar file', 'invite.ics']] : []), ['get', 'Transcript', 'Word', 'transcript.docx'], ['get', 'Transcript', 'plain text', 'transcript.txt'], ['get', 'Subtitles', '.srt', 'transcript.srt'], 0, ['get', 'Everything for Claude', 'zip', 'bundle.zip'], ...(S.h?.drive_ok ? [['todrive', 'Copy all to Google Drive', '']] : [])]
+  const L = k === 'export' ? [...(doc ? [['copydoc', 'Copy the document', ''], ['get', 'KT document', 'Word', 'runbook.docx'], ['get', 'KT document', 'PDF', 'runbook.pdf']] : []), ['get', 'Transcript', 'Word', 'transcript.docx'], ['get', 'Everything for Claude', 'zip', 'bundle.zip'], ...(S.h?.drive_ok ? [['todrive', 'Copy all to Google Drive', '']] : []), 0, ['formats', 'Other formats', '']]
+    : k === 'formats' ? [...(doc ? [['get', 'KT document', 'Markdown', 'runbook.md']] : []), ['get', 'Transcript', 'plain text', 'transcript.txt'], ['get', 'Subtitles', '.srt', 'transcript.srt'], ...(d.inv ? [['get', 'Invite', 'calendar file', 'invite.ics']] : [])]
     : k === 'restore' ? S.hub.backups.map(b => ['restore', day(b.made), hour(new Date(b.made * 1000)), b.name]) : [...(s.st === 'ready' && s.video ? [['redo', 'Start over', 'keeps your title', 'audio']] : []), ['orig', 'Show the file', ''], ...(s.drive?.path ? [['opendrive', 'Show the Drive copy', '']] : []), 0, ['del', 'Move to trash', '']];
   return `<div class="menu" role="menu">${L.map((x, i) => x ? `<button role="menuitem" id="m${i}" ${go(x[0], x[3] ?? '')}>${x[1]}<small>${x[2]}</small></button>` : '<hr>').join('')}</div>`;
 }
@@ -340,7 +363,7 @@ function paint(fresh) {
   byId('head2').style.left = `calc(${Math.min(100, f * 100).toFixed(2)}% - 1px)`; const sec = clock(S.t), w = byId('wave');
   if (fresh || painted !== sec + on) { painted = sec + on;
     w.setAttribute('aria-valuenow', Math.round(S.t)); w.setAttribute('aria-valuetext', sec); $('#clk b').textContent = sec;
-    const p = byId('play'), want = on ? 'Pause' : 'Play'; if (p.getAttribute('aria-label') !== want) { p.setAttribute('aria-label', want); p.innerHTML = on ? I.pause : I.play; }
+    const p = byId('play'), want = on ? 'Pause' : 'Play'; if (p.getAttribute('aria-label') !== want) { p.setAttribute('aria-label', want); turn('plai', on ? 'pause' : 'play'); }
     byId('media')?.classList.toggle('going', on);
     let c = -1; chaps(det(s)).forEach((x, i) => { if (x.t <= S.t + .5) c = i; }); $$('[data-ch]').forEach(b => b.classList.toggle('now', +b.dataset.ch === c));
     const still = byId('still'); if (still) { const F = (det(s).frames || []).filter(x => x.t <= S.t + 1).at(-1) || det(s).frames?.[0], h = F ? img(s, F) : ''; if (still.innerHTML !== h) still.innerHTML = h; }
@@ -431,7 +454,7 @@ async function question(q) {
 const A = {
   page: async k => { player.el.pause(); await flushAll(); S.page = k; S.ask = false; S.list = k === 'rec' && !!S.L?.length; draw(); if (k === 'hub') { S.days = null; await hubNews(); } if (k === 'add') { await Promise.all([inbox(), hubNews(), mics()]); } },
   open: async (id, t) => { await flushAll(); const s = S.L.find(x => x.id === id); if (S.cur !== id) Object.assign(S, { edit: null, again: false, tq: '', rq: '', tab: 'doc', hidden: false }); Object.assign(S, { cur: id, page: 'rec', list: false }); keep('cur', id); if (s.fresh) { s.fresh = false; s.seen = true; api(url(s), 'PATCH', { seen: true }).catch(() => {}); } draw(); await load(s); if (t !== '') { S.tab = 'txt'; S.tq = S.q.trim(); S.jump = true; draw(); move(+t); } },
-  back: () => { S.list = true; player.el.pause(); }, fold: () => { S.thin = !S.thin; keep('thin', S.thin); }, theme: k => { S.theme = k; keep('theme', k); }, themep: (_, k) => { S.theme = k; keep('theme', k); },
+  back: () => { S.list = true; player.el.pause(); }, fold: () => { S.thin = !S.thin; keep('thin', S.thin); }, theme: k => { S.icon = theme() === 'dark' ? 'sun' : 'moon'; S.theme = k; keep('theme', k); }, themep: (_, k) => { S.theme = k; keep('theme', k); },
   tab: async k => { await flushAll(); S.tab = k; S.edit = null; S.again = false; }, play: () => { const v = player.el, s = cur(); if (!v.src || !s?.video) return 1; if (v.paused) { if (v.ended || S.t >= s.len - .2) move(0); v.play().catch(() => toast('This browser can\'t play this kind of file. Processing it still works.', { bad: 1 })); } else v.pause(); return 1; },
   seek: t => { const s = cur(); S.big = null; move(+t); if (s.video && s.st !== 'working') player.el.play().catch(() => {}); }, rate: () => { const R = [1, 1.25, 1.5, 2, .75]; S.rate = R[(R.indexOf(S.rate) + 1) % 5]; player.el.playbackRate = S.rate; },
   capture: async () => { const s = cur(), d = det(s), t = S.t, f = await api(url(s, '/frames/capture'), 'POST', { t, caption: 'Kept by you' }); d.frames.push(f); d.frames.sort((a, b) => a.t - b.t); toast(`Kept the picture at ${clock(t)}`, { ok: 1, undo: async () => { await api(url(s, '/frames/' + f.id), 'DELETE'); d.frames = d.frames.filter(x => x !== f); } }); },
@@ -456,8 +479,9 @@ const A = {
   phoneget: async id => { await opened(await api(`/api/phone-recordings/${id}/process`, 'POST', {})); },
   hist: k => { S.open = S.open === k ? null : k; }, run: async k => { const r = await job(k, null, k === 'reset' || (k === 'pick' && S.page === 'add') || k === 'update' ? true : ''); if (k === 'update' && r?.startsWith('Installing')) comeBack('Updating Pocket Scribe'); if (k === 'reset' && r) await health(true); if (k === 'pick') await inbox().catch(() => {}); },
   restart: async () => { await flushAll(); if (REC.on) return toast('Stop the recording first.'); const r = await job('restart'); if (r) comeBack('Restarting Pocket Scribe'); }, restore: async name => { const r = await job('restore', { backup: name }, true); if (r) { S.D = {}; await health(true); await pull(); } },
-  jobsw: async k => { S.flip = 'j-' + k; const on = !S.hub.jobs[k].on; S.hub.jobs[k].on = on; draw(); S.hub = await api('/api/hub/' + k, 'PUT', { on }); await health(); }, days: d => { S.days = Math.min(365, Math.max(30, (S.days ?? S.hub.videos.days) + +d)); },
-  rule: async on => { const days = S.days ?? S.hub.videos.days; S.hub = await api('/api/hub/videos', 'PUT', { on: !!on, days }); S.days = null; toast(on ? `Videos older than ${days} days go, a week after they are marked` : 'Old videos stay', { ok: on }); },
+  look: async k => { if (S.open === k) { S.open = null; return; } S.look = null; S.open = k; draw(); S.look = { job: k, ...await api(`/api/hub/${k}/review`) }; }, sendit: async id => { await A.open(id, ''); S.tab = 'inv'; },
+  jobsw: async k => { if (S.hub.jobs[k].reviewed === false) return A.look(k); S.flip = 'j-' + k; const on = !S.hub.jobs[k].on; S.hub.jobs[k].on = on; draw(); S.hub = await api('/api/hub/' + k, 'PUT', { on }); await health(); }, days: async d => { S.days = Math.min(365, Math.max(30, (S.days ?? S.hub.videos.days) + +d)); if (!S.hub.jobs.videos.reviewed) S.look = { job: 'videos', ...await api('/api/hub/videos/review?days=' + S.days) }; },
+  rule: async (k, on) => { const days = S.days ?? S.hub.videos.days; S.hub = await api('/api/hub/' + k, 'PUT', { on: !!on, days }); S.days = null; S.open = null; toast(k === 'videos' ? `Videos older than ${days} days go, a week after they are marked` : 'Leftovers go every night', { ok: 1 }); },
   bins: () => { S.bins = !S.bins; }, trash: async () => { await api('/api/trash', 'DELETE'); S.bins = false; await hubNews(); }, untrash: async id => { await api(`/api/trash/${id}/restore`, 'POST', {}); await Promise.all([hubNews(), pull()]); toast('It\'s back in the list', { ok: 1 }); },
   sw: async k => { S.flip = k; await set({ [k]: !S.o[k] }); if (S.hub) await hubNews(); }, pill: async (k, v) => { const o = { [k]: typeof S.o[k] === 'number' ? +v : v }; if (k === 'whisper_model') Object.assign(o, { whisper_beam: 5 }); await set(o, k === 'llm_provider'); },
   prov: async k => { S.prov = k; if (k === 'none' || k === 'bridge') { await set({ llm_provider: k }, true); S.prov = null; } else if (k === 'local' && !['ollama', 'openai'].includes(S.o.llm_provider)) { await set({ llm_provider: 'ollama' }, true); S.prov = null; } },
@@ -466,21 +490,39 @@ const A = {
   default: async k => { const d = await api('/api/settings/default-template'), old = S.o[k]; await set({ [k]: d[k] }); toast('Back to the original', { ok: 1, undo: () => set({ [k]: old }) }); },
   set: async k => { player.el.pause(); await flushAll(); Object.assign(S, { page: 'set', set: k, list: false, prov: null, keyof: null, ask: false }); }, quit: async () => { await flushAll(); await api('/api/quit', 'POST', {}); S.quit = 1; document.body.innerHTML = '<div class="app" data-t="' + theme() + '" style="height:100vh"><div class="stop"><i class="logo" style="background-image:none"></i><h1>Pocket Scribe has stopped</h1><p>Open it again from its shortcut.</p></div></div>'; return 1; },
   find: () => { S.find = !S.find; if (S.find) { S.thin = false; S.list = true; if (S.page !== 'rec') S.page = 'rec'; draw(); byId('q').focus({ preventScroll: true }); return 1; } S.q = ''; S.hits = null; byId('q').value = ''; },
+  formats: () => { S.menu = { k: 'formats', at: 'exp' }; draw(); return 1; }, love: async () => { const s = cur(); s.loved = !s.loved; if (s.loved) S.beat = s.id; draw(); try { await api(url(s), 'PATCH', { loved: s.loved }); } catch (e) { s.loved = !s.loved; throw e; } await pull(); },
   menu: k => { S.menu = S.menu ? null : { k, at: { export: 'exp', more: 'mor', restore: 'rsb' }[k] }; }, copydoc: () => A.copy('doc'),
   get: async f => { const s = cur(); await flushAll(); const r = await fetch(url(s, '/export/' + f)); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'The file couldn\'t be made.'); const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = /filename\*?="?([^";]+)/.exec(r.headers.get('content-disposition') || '')?.[1] || f; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Saved in your downloads', { ok: 1 }); },
   todrive: async () => { await api(url(cur(), '/drive'), 'POST', {}); toast('Copying to Google Drive'); await pull(); }, orig: async () => { const r = await api(url(cur(), '/reveal'), 'POST', {}); if (!r.opened) toast(r.path, { undo: 0 }); }, opendrive: () => api(url(cur(), '/drive/open'), 'POST', {}).then(r => { if (!/Win/.test(navigator.userAgent)) toast(r.path); }),
   del: async () => { const s = cur(); player.el.pause(); player.el.removeAttribute('src'); player.el.load(); player.id = ''; await flushAll(); await api(url(s), 'DELETE'); S.cur = ''; await pull(); toast(`“${s.title}” is in the trash`, { undo: async () => { await api(`/api/trash/${s.id}/restore`, 'POST', {}); S.cur = s.id; await pull(); } }); },
-  copy: async w => { const s = cur(), d = det(s); await flushAll(); if (w === 'doc') { const t = docText(d).replace(/^[ \t]*!\[[^\]]*\]\(frame:F\d+\)[ \t]*\n?/gm, ''); await copy(t, mk.parse(t)); } else if (w === 'inv') await copy(`Subject: ${d.inv.subject}\n\n${d.inv.body}`); else await copy((await api(url(s, '/bundle'))).brief + (d.doc.length ? '\n\n' + docText(d).replace(/^[ \t]*!\[[^\]]*\]\(frame:F\d+\)[ \t]*\n?/gm, '') : '')); return 1; },
+  copy: async w => { const s = cur(), d = det(s); await flushAll(); if (w === 'doc') { const t = docText(d).replace(/^[ \t]*!\[[^\]]*\]\(frame:F\d+\)[ \t]*\n?/gm, ''); await copy(t, mk.parse(t)); } else if (w === 'inv') { await copy(`Subject: ${d.inv.subject}\n\n${d.inv.body}`); api(url(s), 'PATCH', { invite_taken: true }).catch(() => {}); } else await copy((await api(url(s, '/bundle'))).brief + (d.doc.length ? '\n\n' + docText(d).replace(/^[ \t]*!\[[^\]]*\]\(frame:F\d+\)[ \t]*\n?/gm, '') : '')); return 1; },
   big: (k, c) => { S.big = k ? [k, c] : null; }, undo: async () => { const u = S.toast.undo; S.toast = null; await u(); }
 };
 async function act(k, a, b) { try { if (!(await A[k](a ?? '', b ?? ''))) draw(); } catch (e) { oops(e); draw(1); } }
+// Every press is answered at once. If the work takes longer than a blink, the button says it is on it.
+function press(b, k, a, v) {
+  if (GROW[k] && moving() && document.startViewTransition) return grow(b, k, () => act(k, a, v));
+  const id = b.id, slow = setTimeout(() => { const n = id ? byId(id) : b; if (n?.classList.contains('btn') && !n.disabled) n.classList.add('asked'); }, 120);
+  act(k, a, v).finally(() => { clearTimeout(slow); (id ? byId(id) : b)?.classList.remove('asked'); });
+}
+// What was pressed grows into what it opens. Only for things opened now and then: the list, the tabs and the keyboard switch at once.
+const moving = () => !calm.matches && S.o.animations !== false, GROW = { big: '.box3 img', ask: '#askover' };
+function grow(b, k, change) {
+  const back = k === 'big' ? !!S.big : S.ask, from = back ? $(GROW[k]) : b.querySelector('img') || b;
+  if (from) from.style.viewTransitionName = 'grow';
+  const home = back && grown?.isConnected ? grown : back && grown?.id ? byId(grown.id) : null;
+  const t = document.startViewTransition(async () => { await change(); if (from) from.style.viewTransitionName = ''; const to = back ? home : $(GROW[k]); if (to) to.style.viewTransitionName = 'grow'; });
+  grown = back ? null : from;
+  t.ready.catch(() => {}); t.finished.finally(() => { for (const e of [from, home, $(GROW[k])]) if (e) e.style.viewTransitionName = ''; });
+}
+let grown = null;
 document.addEventListener('click', e => {
   if (S.quit) return; const b = e.target.closest('[data-do]');
   if (S.menu && !e.target.closest('.menu') && b?.dataset.do !== 'menu') { S.menu = null; if (!b) return draw(); }
   if (S.big && e.target.classList.contains('box3')) { S.big = null; return draw(); }
   if (!b || b.disabled) return;
   if (b.classList.contains('sec') && (getSelection().toString() || e.target.closest('a'))) return;
-  const { do: k, a, b: v } = b.dataset; if (k !== 'menu') S.menu = null; act(k, a, v);
+  const { do: k, a, b: v } = b.dataset; if (k !== 'menu') S.menu = null; press(b, k, a, v);
 });
 document.addEventListener('submit', async e => { e.preventDefault(); const v = i => byId(i).value.trim(); try {
   if (e.target.id === 'askf') { const q = v('askq'); if (q) { byId('askq').value = ''; question(q); byId('askq')?.focus({ preventScroll: true }); } }
@@ -523,11 +565,31 @@ document.addEventListener('pointermove', e => { if (drag && byId('wave')) point(
 for (const x of ['pointerup', 'pointercancel']) document.addEventListener(x, () => { drag = null; letGo(); });
 document.addEventListener('keyup', letGo);
 for (const x of ['dragover', 'dragleave', 'drop']) document.addEventListener(x, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); $('.drop')?.classList.toggle('over', x === 'dragover'); if (x === 'dragover' && S.page !== 'add' && S.L?.length) { S.page = 'add'; S.list = false; draw(); } if (x === 'drop' && e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); });
+// cards lean with the speed of the scroll, and straighten when it stops
+let lastTop = 0, lastTime = 0, still;
+document.addEventListener('scroll', e => {
+  spot(); const m = e.target; if (!moving() || !(m.id === 'main' || m.id === 'view') || m.scrollTop === lastTop) return;
+  const now = performance.now(), v = (m.scrollTop - lastTop) / Math.max(8, Math.min(50, now - lastTime)); lastTop = m.scrollTop; lastTime = now;
+  m.classList.add('tilt'); m.classList.remove('rest'); m.style.setProperty('--lean', Math.max(-6, Math.min(6, -v * 3)).toFixed(2) + 'deg');
+  clearTimeout(still); still = setTimeout(() => { m.classList.add('rest'); still = setTimeout(() => m.classList.remove('tilt', 'rest'), 460); }, 70);
+}, { capture: true, passive: true });
+// past its end a page gives a little and springs back
+let pull2 = 0, spring;
+document.addEventListener('wheel', e => {
+  if (!moving() || e.ctrlKey || !e.deltaY) return;
+  let box = e.target.closest?.('#view,#main,.rail .scroll,.chat'); while (box && box.scrollHeight <= box.clientHeight + 1 && box.id === 'view') box = box.parentElement.closest('#main');
+  if (!box || !(e.deltaY < 0 ? box.scrollTop <= 0 : box.scrollTop + box.clientHeight >= box.scrollHeight - 1)) return;
+  pull2 += (Math.sign(e.deltaY) * 40 - pull2) * Math.min(.3, Math.abs(e.deltaY) / 400);
+  const L = [...box.children]; for (const c of L) { c.style.transition = 'translate .08s linear'; c.style.translate = `0 ${-pull2}px`; }
+  clearTimeout(spring); spring = setTimeout(() => { pull2 = 0; for (const c of L) { c.style.transition = 'translate .5s cubic-bezier(.3,1.5,.5,1)'; c.style.translate = ''; setTimeout(() => { c.style.transition = ''; }, 520); } }, 90);
+}, { passive: true });
 let wide = 0; new ResizeObserver(() => { const w = root.clientWidth; if (Math.abs(w - wide) > 30) { wide = w; draw(1); glide($('.nav')); glide($('.tabs')); } }).observe(root);
 document.fonts?.ready.then(() => { glide($('.nav')); glide($('.tabs')); }); dark.addEventListener('change', () => draw(1));
 draw();
 (async () => {
   try { S.o = await api('/api/settings'); await pull(); S.list = !!S.L.length; } catch (e) { S.gone = e.message; }
+  const to = async () => { const id = /^#invite=([\w-]+)$/.exec(location.hash)?.[1]; if (!id || !S.L?.some(s => s.id === id)) return; history.replaceState(null, '', location.pathname); await A.sendit(id); draw(); };
+  await to(); addEventListener('hashchange', to);
   draw(); health().then(() => draw(1)).catch(() => {}); setTimeout(tick, 1500);
 })();
 window.PS = { S, draw, player };

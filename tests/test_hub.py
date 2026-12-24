@@ -9,6 +9,7 @@ import threading
 import time
 import urllib.request
 import zipfile
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -27,6 +28,7 @@ def app(tmp_path, monkeypatch):
     config.ensure_dirs()
     hub.build()
     hub._space["at"] = 0
+    hub._looked.clear()
     queued = []
     monkeypatch.setattr(pipeline, "enqueue", lambda kind, sid, **kw: queued.append((kind, sid)))
     client = TestClient(main.app, base_url="http://127.0.0.1")
@@ -108,6 +110,18 @@ def test_videos_need_the_persons_ok_then_wait_a_week(app):
         assert Path(m["video_path"]).is_file()
 
 
+def test_a_favourite_keeps_its_video(app):
+    m = recording(age_days=100)
+    app.put("/api/hub/videos", json={"on": True, "days": 90})
+    run(app, "videos")
+    assert store.get(m["id"])["video_goes"]
+    assert app.patch(f"/api/sessions/{m['id']}", json={"loved": True}).json()["loved"] is True
+    assert store.get(m["id"])["video_goes"] is None
+    assert run(app, "videos")["result"] == "Nothing is that old yet"
+    assert app.get("/api/hub/videos/review?days=90").json()["groups"][0]["count"] == 0
+    assert app.patch(f"/api/sessions/{m['id']}", json={"loved": False}).json()["loved"] is False
+
+
 def test_turning_the_video_rule_off_keeps_marked_videos(app):
     m = recording(age_days=100)
     app.put("/api/hub/videos", json={"on": True, "days": 90})
@@ -158,11 +172,118 @@ def test_clock_runs_each_job_once_a_day(app, monkeypatch):
     at = lambda hm: time.strptime("2027-03-10 " + hm, "%Y-%m-%d %H:%M")
     assert hub.tick(at("01:30")) == []
     assert hub.tick(at("02:01")) == ["backup"]
+    monkeypatch.setattr(backup, "items", lambda: [])        # no copy to test yet
     assert hub.tick(at("02:02")) == []
-    assert hub.tick(at("23:00")) == ["trash"]
+    assert hub.tick(at("23:00")) == ["trash", "log"]
+
+
+def test_a_missed_time_is_caught_up_once_whatever_day_it_is():
+    on = lambda day: time.strptime(f"2027-03-{day} 09:00", "%Y-%m-%d %H:%M")
     sunday = {"enabled": True, "time": "03:00", "day": 6}
-    assert not hub._due(sunday, "", at("04:00"))
-    assert hub._due(sunday, "", time.strptime("2027-03-14 04:00", "%Y-%m-%d %H:%M"))
+    assert not hub._due(sunday, "2027-03-09", on(10))
+    assert hub._due(sunday, "2027-03-09", on(14)) and hub._due(sunday, "2027-03-09", on(16))
+    assert not hub._due(sunday, "2027-03-16", on(17))
+    first = {"enabled": True, "time": "02:30", "monthly": True}
+    assert hub._due(first, "2027-02-01", on(10)) and not hub._due(first, "2027-03-01", on(31))
+    assert not hub._due({**first, "enabled": False}, "", on(10))
+
+
+def test_last_good_run_next_run_and_missed(app):
+    hub.note("backup", "9 KB, checked")
+    good = hub._state()["ok"]["backup"]
+    hub.note("backup", "Disk full", ok=False)
+    hub._mark("backup", time.strftime("%Y-%m-%d", time.localtime(time.time() - 3 * 86400)))
+    job = {j["id"]: j for j in hub.server.cc_jobs()["jobs"]}["backup"]
+    assert job["last_ok"] == hub._iso(good) and [r["ok"] for r in job["recent"]] == [False, True]
+    assert job["missed"] is True and datetime.fromisoformat(job["next_run"]).timestamp() > time.time()
+    hub.set_schedule("backup", False)
+    job = {j["id"]: j for j in hub.server.cc_jobs()["jobs"]}["backup"]
+    assert job["missed"] is False and job["next_run"] is None
+
+
+def test_a_job_that_looks_all_the_time_says_when_it_stops_working(app, monkeypatch):
+    config.save({"auto_process_since": "2027-01-01T00:00:00Z", "phone_recordings_folder": str(config.DATA_DIR / "away")})
+    for _ in range(3):
+        main.auto_import_once()
+    assert [r["text"] for r in hub.view()["jobs"]["pick"]["history"]] == ["The Google Drive folder wasn't found."]
+    (config.DATA_DIR / "away").mkdir()
+    main.auto_import_once()
+    v = hub.view()["jobs"]["pick"]
+    assert v["history"][0]["text"] == "Works again" and v["ok"] and not v["missed"]
+    monkeypatch.setattr(hub, "_began", 0)
+    monkeypatch.setitem(hub._looked, "pick", time.time() - 7200)
+    store._write(hub._file(), {})
+    assert hub.health("pick")["missed"] is True
+
+
+def test_leftovers_need_a_look_first_and_only_take_what_can_be_made_again(app, monkeypatch):
+    monkeypatch.setattr(main.media, "peaks", lambda p: [1, 2])
+    old, new, gone, busy = recording("Old"), recording("New"), recording("No video"), recording("Busy", status="running")
+    Path(gone["video_path"]).unlink()
+    files = {m["title"]: store.sdir(m["id"]) / "audio.wav" for m in (old, new, gone, busy)}
+    (store.sdir(old["id"]) / "exports").mkdir()
+    files["export"] = store.sdir(old["id"]) / "exports" / "Old.docx"
+    files["partial"] = config.DATA_DIR / "phone-x.partial"
+    for name, p in files.items():
+        p.write_bytes(b"s" * 100)
+        if name != "New":
+            os.utime(p, (0, 0))
+    seen = app.get("/api/hub/leftovers/review").json()["groups"]
+    assert [g["count"] for g in seen] == [1, 1, 1] and seen[0]["examples"] == ["Old"]
+    assert run(app, "leftovers")["state"] == "failed" and all(p.exists() for p in files.values())
+    with pytest.raises(ccmcp.ToolError):
+        hub.set_schedule("leftovers", True)
+    assert app.put("/api/hub/leftovers", json={"on": True}).json()["jobs"]["leftovers"]["reviewed"] is True
+    assert "Deleted 3" in run(app, "leftovers")["result"]
+    assert {n for n, p in files.items() if p.exists()} == {"New", "No video", "Busy"}
+    assert store.get(old["id"])["peaks"] == [1, 2] and Path(old["video_path"]).is_file()
+
+
+def test_command_center_knows_what_waits_for_the_person(app):
+    jobs = lambda: {j["id"]: j for j in hub.server.cc_jobs()["jobs"]}
+    assert {k for k, j in jobs().items() if j["by_hand"]} == set(hub.BY_HAND)
+    assert {k for k, j in jobs().items() if j["needs_ok"]} == {"videos", "leftovers"}
+    app.put("/api/hub/leftovers", json={"on": True})
+    assert jobs()["leftovers"]["needs_ok"] is False and jobs()["send"]["due"] is None
+    drafted = time.time() - 3600
+    m = recording(invite={"state": "done", "updated": drafted})
+    store.write_json(m["id"], "invite.json", {"subject": "Follow-up"})
+    assert jobs()["send"]["due"] == hub._iso(drafted)
+
+
+def test_video_review_shows_what_the_age_would_take(app):
+    recording("Old", age_days=100), recording("New")
+    assert app.get("/api/hub/videos/review?days=90").json()["groups"][0]["examples"] == ["Old"]
+    assert app.get("/api/hub/videos/review?days=120").json()["groups"][0]["count"] == 0
+    assert app.get("/api/hub/backup/review").status_code == 404
+
+
+def test_the_invite_waits_until_the_person_takes_it(app, monkeypatch):
+    opened = []
+    monkeypatch.setattr(hub.webbrowser, "open", lambda url: opened.append(url) or True)
+    m = recording(invite={"state": "done", "updated": time.time()})
+    store.write_json(m["id"], "invite.json", {"subject": "Follow-up", "body": "Hi", "day": "2027-03-10", "time": "10:00",
+                                              "duration_minutes": 30, "attendees": []})
+    assert [x["id"] for x in hub.view()["to_send"]] == [m["id"]]
+    assert run(app, "send")["result"] == "Opened for you to send" and opened[0].endswith("#invite=" + m["id"])
+    assert hub.health("send")["ok"] is None                 # opening it isn't sending it
+    assert app.get(f"/api/sessions/{m['id']}/export/invite.ics").status_code == 200
+    assert hub.view()["to_send"] == [] and hub.health("send")["ok"]
+
+
+def test_cut_off_recordings_can_be_carried_on_by_hand(app):
+    config.save({"auto_carry": False})
+    m, other = recording(status="running"), recording("Broken", status="error", message="Failed")
+    hub.carry_on_after_start()
+    assert app.queued == [] and store.get(m["id"])["message"] == "Interrupted"
+    assert run(app, "carry")["result"] == "1 carried on"
+    assert app.queued == [("process", m["id"])] and store.get(other["id"])["status"] == "error"
+
+
+def test_no_update_while_a_recording_is_being_made(app):
+    (config.DATA_DIR / "webcam" / "a").mkdir(parents=True)
+    (config.DATA_DIR / "webcam" / "a" / "info.json").write_text("{}")
+    assert run(app, "update")["state"] == "failed"
 
 
 def test_change_a_time_and_a_switch(app):
@@ -253,16 +374,17 @@ def test_an_unreachable_ai_is_told_apart(app, monkeypatch):
     assert store.get(m["id"])["ai_away"] is True
 
 
-def test_backup_is_test_restored_once_a_month(app):
+def test_backup_is_really_restored(app):
     recording()
-    assert "Test restore worked, 1 recordings" in hub._backup({}, None)
-    assert "Test restore" not in hub._backup({}, None)
+    assert run(app, "test")["state"] == "failed"            # nothing to test yet
+    run(app, "backup")
+    assert run(app, "test")["result"] == "Every file opened, 1 recording"
 
 
 def test_log_keeps_its_end(app):
     log = config.DATA_DIR / "server.log"
     log.write_bytes(b"old line\n" * 300_000 + b"last line\n")
-    hub.trim_log()
+    assert hub.trim_log() > 2_000_000 and hub.trim_log() == 0
     assert log.stat().st_size < 200_001 and log.read_bytes().startswith(b"old") and log.read_bytes().endswith(b"last line\n")
 
 

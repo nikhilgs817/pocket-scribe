@@ -236,13 +236,21 @@ def drop_media(sid: str) -> int:
     return freed
 
 
-def recover_interrupted() -> list[str]:
+def carry_on() -> list[str]:
+    """The person asks for it: put every recording that was cut off back in the queue. Returns their ids."""
+    rows = [m for m in list_all() if m["status"] == "error" and m.get("message") == "Interrupted"]
+    for m in rows:
+        update(m["id"], status="queued", message="Waiting to start", error=None, cut=0)
+    return [m["id"] for m in rows][::-1]
+
+
+def recover_interrupted(go_on: bool = True) -> list[str]:
     """After a restart, carry on with what was running. A recording that is cut off twice waits for the person instead,
     so one that crashes the app can't do it forever. Returns the ids to put back in the queue."""
     again = []
     for m in list_all():
         changes = {"outputs": None} if m.get("outputs") else {}
-        if m["status"] in ("running", "queued") and m.get("cut", 0) < 2:
+        if go_on and m["status"] in ("running", "queued") and m.get("cut", 0) < 2:
             changes.update(status="queued", message="Waiting to start", cut=m.get("cut", 0) + (m["status"] == "running"),
                            stages={k: ("pending" if v == "running" else v) for k, v in m["stages"].items()})
             again.append(m["id"])

@@ -100,6 +100,8 @@ DEFAULTS = {
     "auto_process_since": "",        # only recordings started after this (set when switched on)
     "phone_poll_seconds": 60,
     "drive_outputs": True,           # copy finished outputs to <Drive folder>/Outputs/
+    "auto_carry": True,              # after a restart, finish what was cut off
+    "auto_retry": True,              # when a local AI is back, do the steps it missed
     # Automatic outputs after processing
     "auto_kt_doc": True,
     "auto_invite": True,
@@ -113,11 +115,15 @@ DEFAULTS = {
     "runbook_template": DEFAULT_RUNBOOK_TEMPLATE,
     # Automation Hub: the only copy of the daily schedules
     "schedule": {"backup": {"enabled": True, "time": "02:00"},
-                 "videos": {"enabled": False, "time": "01:00"},   # off until the person approves the rule
+                 "test": {"enabled": True, "time": "02:30", "monthly": True},   # the first night of each month
+                 "videos": {"enabled": False, "time": "01:00"},      # off until the person approves the rule
+                 "leftovers": {"enabled": False, "time": "01:30"},   # the same
+                 "log": {"enabled": True, "time": "04:00"},
                  "update": {"enabled": True, "time": "03:00", "day": 6},     # Sundays
                  "trash": {"enabled": True, "time": "18:00"}},
     "clean_videos_days": 90,
     "clean_videos_ok": False,        # the person turned the rule on themselves
+    "clean_leftovers_ok": False,     # the same, after seeing what it would take
 }
 
 # what the page sends -> name in the system credential store

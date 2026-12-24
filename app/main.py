@@ -39,8 +39,7 @@ def _startup():
     if config.DEMO:
         demo.seed()
     config.migrate()
-    for sid in store.recover_interrupted():
-        pipeline.enqueue("process", sid)
+    hub.carry_on_after_start()
     pipeline.start_worker()
     hub.start()
     threading.Thread(target=_phone_watcher, daemon=True, name="phone-watcher").start()
@@ -255,7 +254,6 @@ def auto_import_once(force: bool = False) -> list[str]:
     s = config.load()
     if not (force or s.get("auto_process_phone")):
         return []
-    hub._checked["phone"] = time.time()
     since = s.get("auto_process_since") or ""
     if not since:
         # first run: don't flood the queue with old recordings; start from now
@@ -263,12 +261,16 @@ def auto_import_once(force: bool = False) -> list[str]:
         config.save({"auto_process_since": since})
         return []
     directory = phone_inbox.folder()
-    if directory is None:
+    if directory is None or not directory.is_dir():
+        if hub.uses_phone():
+            hub.looked("pick", "The Google Drive folder wasn't found.")
         return []
     try:
         recordings = phone_inbox.scan(directory)
     except OSError:
+        hub.looked("pick", "The Google Drive folder couldn't be read.")
         return []
+    hub.looked("pick")
     known = {m.get("phone_recording_id") for m in store.list_all()} | store.removed_phone_ids()
     started = []
     for rec in recordings.values():
@@ -435,6 +437,14 @@ def hub_change(job: str, body: dict = Body(...)):
     return hub.view()
 
 
+@app.get("/api/hub/{job}/review")
+def hub_review(job: str, days: int | None = None):
+    """What a clean-up would take, before the person says yes to it."""
+    if job not in hub.REVIEW:
+        raise HTTPException(404, "No such job")
+    return hub.review(job, days)
+
+
 @app.post("/api/hub/{job}/run")
 def hub_run(job: str, body: dict = Body(default={})):
     """The person pressed the button on the page, which is their OK."""
@@ -501,6 +511,10 @@ def patch_session(sid: str, body: dict = Body(...)):
         store.update(sid, seen=True)
     if body.get("keep_video") is True:
         store.update(sid, keep_video=True, video_goes=None)
+    if "loved" in body:                              # a favourite stays on top, and clean-up leaves its video alone
+        store.update(sid, loved=body["loved"] is True, **({"video_goes": None} if body["loved"] is True else {}))
+    if body.get("invite_taken") is True:            # copied from the page, to be sent by the person
+        hub.invite_taken(sid)
     return _meta(sid)
 
 
@@ -857,6 +871,7 @@ def export(sid: str, what: str, fmt: str):
         inv = store.read_json(sid, "invite.json", None)
         if not inv:
             raise HTTPException(400, "No meeting invite yet")
+        hub.invite_taken(sid)
         if fmt == "ics":
             return Response(outputs.invite_ics(inv, sid), media_type="text/calendar; charset=utf-8",
                             headers={"Content-Disposition": f'attachment; filename="{name}"'})

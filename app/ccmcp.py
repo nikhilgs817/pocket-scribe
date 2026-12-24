@@ -43,7 +43,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-KIT_VERSION = "1.2.0"
+KIT_VERSION = "1.4.0"
 PROTOCOL = "cc/1"
 MCP_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 FIELD_TYPES = ("text", "number", "switch", "choice", "secret", "path", "time", "list")
@@ -291,16 +291,21 @@ class CcServer:
                 about: str = "", args: list[dict] | None = None, schedule: str | None = None,
                 flags: Iterable[str] = (), cancellable: bool = False,
                 read_schedule: Callable[[], dict] | None = None,
-                write_schedule: Callable[[dict], None] | None = None, last_run: Callable[[], dict | None] | None = None):
+                write_schedule: Callable[[dict], None] | None = None, last_run: Callable[[], dict | None] | None = None,
+                health: Callable[[], dict] | None = None):
         """fn(arguments, progress) runs in its own thread; progress(fraction 0..1, message). Its return value
-        (made JSON-safe) is the run's result; an exception fails the run with its message."""
+        (made JSON-safe) is the run's result; an exception fails the run with its message.
+
+        health() tells what a schedule did: {"last_ok": time, "next_run": time, "missed": bool, "recent": [{"at", "ok",
+        "text"}], "by_hand": bool, "due": time, "needs_ok": bool}, times in ISO 8601 with their offset, newest run first.
+        Leave out what the app doesn't know. by_hand is otherwise true for a job without a schedule."""
         bad = set(flags) - set(FLAGS)
         if bad:
             raise ValueError(f"{job_id}: unknown flags {sorted(bad)}")
         if write_schedule and not read_schedule:
             raise ValueError("Schedule changes require read-back support")
         self.jobs[job_id] = {"read_schedule": read_schedule, "write_schedule": write_schedule,"id": job_id, "label": label, "about": about, "args": args or [], "schedule": schedule,
-                             "flags": list(flags), "fn": fn, "last_run": last_run, "cancellable": cancellable}
+                             "flags": list(flags), "fn": fn, "last_run": last_run, "health": health, "cancellable": cancellable}
 
     def add_logs(self, sources: dict[str, Any]):
         """{name: path, glob pattern (newest file wins) or a function returning lines}."""
@@ -441,7 +446,15 @@ class CcServer:
                     daily = self._daily(j["read_schedule"]())
                 except Exception:
                     pass  # One unreadable schedule must not hide the other jobs.
-            out.append({"daily": daily, "schedule_editable": bool(daily and j["write_schedule"]),
+            health = {"last_ok": self._last_ok(j["id"]), "next_run": None, "missed": None, "recent": None,
+                      "by_hand": not (j["schedule"] or j["read_schedule"]), "due": None, "needs_ok": None}
+            if j["health"]:
+                try:
+                    known = j["health"]()
+                    health.update({k: known[k] for k in health if known.get(k) is not None})
+                except Exception:
+                    pass  # The same: the job stays in the list, with nothing claimed about it.
+            out.append({**health, "daily": daily, "schedule_editable": bool(daily and j["write_schedule"]),
                         "id": j["id"], "label": j["label"], "about": j["about"], "args": j["args"],
                         "schedule": j["schedule"], "flags": j["flags"], "last_run": last,
                         "history": True, "cancellable": j["cancellable"],
@@ -586,6 +599,14 @@ class CcServer:
                 r = self.runs.get(rid)
                 if r and r["job"] == job_id:
                     return r
+        return None
+
+    def _last_ok(self, job_id: str) -> str | None:
+        with self._lock:
+            for rid in reversed(self._run_order):
+                r = self.runs.get(rid)
+                if r and r["job"] == job_id and r["state"] == "ok":
+                    return r["finished"]
         return None
 
     @staticmethod

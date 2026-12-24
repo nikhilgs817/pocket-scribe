@@ -137,7 +137,9 @@ Press **Ask** and type a question. Answers come only from this recording, and ea
 
 ![Export](images/export.webp)
 
-**Export** saves the KT document as Word, PDF or Markdown, the transcript as Word, plain text or subtitles, the invite as a calendar file, and everything as a zip. **Copy the document** keeps the layout when you paste it in Word or an email. **Copy all to Google Drive** puts them in **Pocket Scribe › Outputs**.
+**Export** saves the KT document as Word, PDF or Markdown, the transcript as Word, plain text or subtitles, the invite as a calendar file, and everything as a zip. **Copy the document** keeps the layout when you paste it in Word or an email. **Copy all to Google Drive** puts them in **Pocket Scribe › Outputs**. Markdown, plain text, subtitles and the calendar file are under **Other formats**.
+
+Press the **heart** beside Ask to make a recording a favourite. It stays at the top of the list, and clean-up leaves its video alone.
 
 Rename a recording by clicking its title. **Move to trash** is in the menu with the three dots. You can undo it, and it stays in the trash for 30 days.
 
