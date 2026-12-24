@@ -511,6 +511,8 @@ def patch_session(sid: str, body: dict = Body(...)):
         store.update(sid, seen=True)
     if body.get("keep_video") is True:
         store.update(sid, keep_video=True, video_goes=None)
+    if "loved" in body:                              # a favourite stays on top, and clean-up leaves its video alone
+        store.update(sid, loved=body["loved"] is True, **({"video_goes": None} if body["loved"] is True else {}))
     if body.get("invite_taken") is True:            # copied from the page, to be sent by the person
         hub.invite_taken(sid)
     return _meta(sid)

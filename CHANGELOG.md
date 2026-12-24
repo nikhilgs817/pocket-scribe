@@ -2,6 +2,10 @@
 
 ## 2.2.0 · Desktop
 
+- **New colours.** A light and a dark canvas with white or near-black cards, and one red for where you are and what to press.
+- **Better feel.** A screenshot grows from where you pressed it, a tick pulses when something worked, pages spring back at their end, and the rest dims while a clean-up asks for a yes. All of it is off with "reduce motion".
+- **Favourites.** The heart keeps a recording at the top of the list, and clean-up leaves its video alone.
+- **A shorter Export menu.** The usual choices first, the rest under **Other formats**.
 - **Every job in one list.** The Automation Hub now also shows the work that had no line: doing what the AI missed, finishing what was cut off, the monthly backup test, the trash, the clean-ups and the log.
 - **Did it run?** Each job says when it last worked, and says so when it failed or didn't run. Command Center gets the same.
 - **Started by you.** The follow-up invite that waits for you to send it, restoring, restarting and resetting, each with the last time you did it.

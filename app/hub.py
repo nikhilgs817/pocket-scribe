@@ -212,7 +212,7 @@ def _videos(args, progress):
     now, limit = time.time(), time.time() - int(s["clean_videos_days"]) * 86400
     marked = gone = freed = 0
     for m in store.list_all():
-        if m["status"] != "ready" or store.busy(m) or m.get("keep_video") or not store.own_media(m):
+        if m["status"] != "ready" or store.busy(m) or m.get("keep_video") or m.get("loved") or not store.own_media(m):
             continue
         if m.get("video_goes") and m["video_goes"] <= now:
             freed += store.drop_media(m["id"])
@@ -508,7 +508,7 @@ def review(job: str, days: int | None = None) -> dict:
     days = max(30, min(365, int(days or config.load()["clean_videos_days"])))
     limit = time.time() - days * 86400
     rows = [m for m in store.list_all() if m["status"] == "ready" and not store.busy(m) and not m.get("keep_video")
-            and store.own_media(m) and m["created"] < limit]
+            and not m.get("loved") and store.own_media(m) and m["created"] < limit]
     return {"days": days, "groups": [{
         "id": "videos", "name": "Videos", "about": "The document, transcript and screenshots stay", "count": len(rows),
         "bytes": sum(Path(m["video_path"]).stat().st_size for m in rows), "examples": [m["title"] for m in rows[:5]]}]}

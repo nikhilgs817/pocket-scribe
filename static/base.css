@@ -1,5 +1,4 @@
-/* The look of Command Center's web page: "Glass over soft", the approved look for all apps. Colours: 60% surfaces, 30% text
-   and marks, 10% accent. Red Hat Display and Text are free fonts (OFL, see FONTS-LICENSE.txt). DESIGN.md explains it. */
+/* The shared look, the same as Command Center's web page. Colours: 60% canvas, 30% cards, text and lines, 10% red. Red Hat Display and Text are free fonts (OFL, see FONTS-LICENSE.txt). DESIGN.md explains it. */
 @font-face{font-family:"Red Hat Display";src:url(red-hat-display.woff2) format("woff2");font-weight:300 900;font-display:swap}
 @font-face{font-family:"Red Hat Text";src:url(red-hat-text.woff2) format("woff2");font-weight:300 700;font-display:swap}
 *{box-sizing:border-box;min-width:0}
@@ -18,25 +17,22 @@ h3{font-size:15.5px;font-weight:700}
 .grow{flex:1}
 :focus-visible{outline:2.5px solid var(--focus,#fff);outline-offset:2px}
 .app{--ease:cubic-bezier(.22,1,.36,1);--go:#d23f35;--go-ink:#fff;--app:var(--go);--r:20px;position:relative;isolation:isolate;overflow:hidden;width:100%;height:100%;container:app/inline-size;color:var(--text);background:var(--ground);transition:background-color .4s}
-.app[data-t=light]{color-scheme:light;--text:#3d4b63;--strong:#2a3549;--muted:#56637a;--ok:#555b66;--warn:#7a5200;--bad:#a62d24;--focus:#2a3549;--link:#2a3549;--track:#b9c2d0;--line:#cfd6e2;--ink-fill:#555b66;--mono:#555b66}
-.app[data-t=dark]{color-scheme:dark;--text:#c9d2e0;--strong:#eef2f8;--muted:#98a3b5;--ok:#a4a9b2;--warn:#e2b04a;--bad:#ff8b80;--focus:#eef2f8;--link:#eef2f8;--track:#3a434f;--line:#333b47;--ink-fill:#a4a9b2;--mono:#a4a9b2}
-.app[data-t=light]{--ground:#e8ecf2;--l1:#f6f7fa;--l2:#dce1e9;--l3:#f1f3f7;--pane:rgba(237,240,245,.8);--hi:rgba(255,255,255,.95);--lo:rgba(163,177,198,.55);--well:#e1e6ee;--key:#f3f5f9;--float:rgba(243,245,249,.95)}
-.app[data-t=dark]{--ground:#1c2129;--l1:#272d36;--l2:#242a33;--l3:#20262f;--pane:rgba(32,38,47,.82);--hi:rgba(255,255,255,.045);--lo:rgba(0,0,0,.55);--well:#191d24;--key:#2a313c;--float:rgba(38,45,55,.95)}
-.app{--blur:blur(20px) saturate(1.3);--up:6px 6px 16px var(--lo),-5px -5px 14px var(--hi);--up-s:3px 3px 7px var(--lo),-2px -2px 6px var(--hi);--down:inset 2px 2px 6px var(--lo),inset -2px -2px 5px var(--hi);--r:22px}
-.sky{position:absolute;inset:-12%;z-index:-1;pointer-events:none;overflow:hidden}
-.sky i{position:absolute;border-radius:50%;filter:blur(70px);transition:background-color 1.4s,transform 1.6s var(--ease)}
-.sky i:nth-child(1){width:58%;height:70%;left:-4%;top:-14%;background:var(--l1)}
-.sky i:nth-child(2){width:46%;height:56%;right:2%;top:8%;background:var(--l2)}
-.sky i:nth-child(3){width:70%;height:52%;left:22%;bottom:-12%;background:var(--l3)}
+.app[data-t=light]{color-scheme:light;--ground:#f5f7fa;--pane:#fff;--line:#e2e8f0;--strong:#0f172a;--muted:#64748b;--track:#8290a5;--ok:#0d6b44;--warn:#7a5200;--bad:#a62d24;--ok-s:rgba(22,138,90,.12);--warn-s:rgba(196,140,20,.16);--bad-s:rgba(232,89,76,.12);--float:rgba(255,255,255,.94);--soft:0 1px 2px rgba(15,23,42,.05);--dim:rgba(15,23,42,.38)}
+.app[data-t=dark]{color-scheme:dark;--ground:#0d1117;--pane:#161b22;--line:#30363d;--strong:#f0f6fc;--muted:#8b949e;--track:#59626d;--ok:#3cc48a;--warn:#e2b04a;--bad:#ff8b80;--ok-s:rgba(60,196,138,.15);--warn-s:rgba(226,176,74,.15);--bad-s:rgba(239,106,93,.16);--float:rgba(22,27,34,.94);--soft:0 1px 2px rgba(0,0,0,.3);--dim:rgba(1,4,9,.62)}
+.app{--text:var(--strong);--focus:var(--strong);--link:var(--strong);--ink-fill:var(--muted);--mono:var(--muted);--well:var(--ground);--key:var(--pane);--hi:transparent;--blur:none;--up:0 0 0 1px var(--line),var(--soft);--up-s:0 0 0 1px var(--line),var(--soft);--down:inset 0 0 0 1px var(--line);--r:18px}
 .shell{display:grid;height:100%;grid-template:auto minmax(0,1fr)/264px minmax(0,1fr);gap:14px;padding:14px;transition:grid-template-columns .24s var(--ease)}
 .shell.thin{grid-template-columns:76px minmax(0,1fr)}
-.pane{background:var(--pane);border-radius:var(--r);box-shadow:var(--up);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.pane{background:var(--pane);border-radius:var(--r);box-shadow:var(--up)}
+/* on the canvas the quiet text is a shade darker, so it stays readable */
+.app[data-t=light] :is(header,.rail,.setn,.band,.media,.nav,.pills,.job,.shot,.kv li,.txt,.tabs span,.g2>section,.chat,.drop){--muted:#5f6f86}
+/* The canvas is the 60%: the top bar and the list lie straight on it. A card is for what you act on. */
+header.pane,.rail.pane,.setn.pane,.alert.pane{background:none;box-shadow:none}
 header{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:9px 14px 9px 12px}
 .brand{display:flex;align-items:center;gap:11px;font:700 17px "Red Hat Display",sans-serif;color:var(--strong)}
 .nav{position:relative;display:flex;background:var(--well);box-shadow:var(--down);border-radius:14px;padding:4px}
-.nav button{position:relative;padding:9px 18px;font-weight:600;border-radius:10px;color:var(--muted);white-space:nowrap;min-height:40px}
-.nav button[aria-current]{color:var(--strong)}
-.nav .lens{position:absolute;top:4px;bottom:4px;left:0;border-radius:10px;background:var(--key);box-shadow:var(--up-s);transition:transform .24s var(--ease),width .24s var(--ease)}
+.nav button{position:relative;padding:9px 18px;font-weight:600;border-radius:10px;color:var(--muted);white-space:nowrap;min-height:44px}
+.nav button[aria-current]{color:var(--go-ink)}
+.lens{position:absolute;top:4px;bottom:4px;left:0;border-radius:10px;background:var(--go);transition:transform .24s var(--ease),width .24s var(--ease)}
 .ico{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:13px;background:var(--key);box-shadow:var(--up-s);color:var(--strong);transition:box-shadow .16s,transform .16s}
 .ico:active,.btn:active{transform:scale(.97);box-shadow:var(--down)}
 .ico svg{width:20px;height:20px}
@@ -46,8 +42,9 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:9px 14p
 .it{display:flex;align-items:center;gap:12px;width:100%;padding:6px 9px;border-radius:15px;min-height:50px;transition:background-color .2s,box-shadow .2s}
 .it b{display:block;color:var(--strong);font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .it small{display:block;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.it:hover{background:var(--well)}
-.it.sel{background:var(--key);box-shadow:var(--up-s)}
+.it:hover{background:var(--line)}
+.it.sel{background:var(--go)}
+.it.sel b,.it.sel small{color:var(--go-ink)}
 .mk{position:relative;flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--strong);background:var(--well);box-shadow:var(--down)}
 .mk svg{width:25px;height:25px;overflow:visible}
 .st{display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;background:var(--ok)}
@@ -139,14 +136,12 @@ main{overflow:auto;scrollbar-width:none;border-radius:var(--r);container:main/in
 .facts li>span{flex:1}
 .facts b{display:block;color:var(--strong)}
 .toast{position:absolute;z-index:7;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 28px);padding:8px 10px 8px 18px;border-radius:16px;background:var(--strong);color:var(--ground);font-weight:600;box-shadow:0 14px 34px rgba(0,8,30,.4)}
-.toast button{min-height:40px;padding:0 13px;border-radius:10px;background:var(--go);color:var(--go-ink);font-weight:700}
+.toast button{min-height:44px;padding:0 13px;border-radius:10px;background:var(--go);color:var(--go-ink);font-weight:700}
 .card{position:absolute;z-index:8;left:50%;top:50%;width:270px;padding:30px 20px 20px;margin:-110px 0 0 -135px;display:grid;justify-items:center;gap:14px;border-radius:26px;background:var(--float);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);box-shadow:0 24px 60px rgba(0,8,30,.42),inset 0 1px 0 var(--rim,var(--hi));color:var(--strong);font-weight:600;animation:pop .23s var(--ease)}
 @keyframes pop{from{transform:scale(.86);opacity:0}}
 .tower{position:relative;display:block;width:var(--s,34px);height:var(--s,34px);flex:none}
 .tower img,.tower svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .tower .w{fill:none;stroke:var(--wave);stroke-width:4;stroke-linecap:round;vector-effect:none;opacity:0;transform-origin:76px 36px}
-.app[data-t=light]{--wave:#2a3549}
-.app[data-t=dark]{--wave:#eef2f8}
 .busy .w{animation:wave 1.12s linear infinite}
 .busy .w:nth-of-type(2){animation-delay:.142s}
 .busy .w:nth-of-type(3){animation-delay:.284s}
@@ -156,9 +151,6 @@ main{overflow:auto;scrollbar-width:none;border-radius:var(--r);container:main/in
 @keyframes bulb{0%{transform:scale(1.7)}50%{transform:scale(1)}}
 .mk svg *{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
 .mk svg .f{fill:currentColor;stroke:none}
-.app[data-t=light]{--on:#ea7a1e;--acc:#a62d24}
-.app[data-t=dark]{--on:#f08c3a;--acc:#ff8b80}
-.nav button[aria-current=page]{color:var(--acc,var(--strong))}
 .app{-webkit-font-smoothing:antialiased}
 h1,h2{text-wrap:balance}
 p{text-wrap:pretty}
@@ -265,8 +257,8 @@ p{text-wrap:pretty}
 .logv time{color:var(--muted)}
 .logv .e{color:var(--bad);font-weight:600}
 .pills{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--well);box-shadow:var(--down);overflow-x:auto;scrollbar-width:none}
-.pills button{flex:none;min-height:40px;padding:7px 14px;border-radius:10px;font-weight:600;color:var(--muted)}
-.pills [aria-pressed=true]{background:var(--key);box-shadow:var(--up-s);color:var(--acc,var(--strong))}
+.pills button{flex:none;min-height:44px;padding:7px 14px;border-radius:10px;font-weight:600;color:var(--muted)}
+.pills [aria-pressed=true]{background:var(--go);color:var(--go-ink)}
 .txt{min-height:44px;padding:8px 14px;border-radius:12px;border:0;background:var(--well);box-shadow:var(--down);color:var(--strong);font-size:16px;width:100%}
 .txt::placeholder{color:var(--muted)}
 select.txt{appearance:none}
@@ -420,7 +412,52 @@ a.btn{text-decoration:none}
 @container main (min-width:1500px){.all .jr{grid-template-columns:auto auto minmax(0,1.2fr) minmax(0,1.4fr) auto auto}}
 @container main (max-width:979px){.all .jr .tm{grid-column:3/-1;grid-row:3}}
 @container main (max-width:640px){.all .jr .tm{grid-column:2/-1;grid-row:auto}.jr .tm{grid-column:2/-1}}
+/* ---- a page comes in once */
+@keyframes show{from{-webkit-mask:linear-gradient(#000 45%,transparent 55%) 0 100%/100% 230%;mask:linear-gradient(#000 45%,transparent 55%) 0 100%/100% 230%}to{-webkit-mask:linear-gradient(#000 45%,transparent 55%) 0 0/100% 230%;mask:linear-gradient(#000 45%,transparent 55%) 0 0/100% 230%}}
+.enter :is(.pane,.band,.drop)>*,.view.in>*{animation:show .5s var(--ease) backwards}
+
+/* cards lean with the speed of the scroll, and straighten when it stops */
+.tilt :is(.job,.shot,.facts>li,.g2>section){transform:perspective(900px) rotateX(var(--lean,0deg));transition:transform .12s linear}
+.tilt.rest :is(.job,.shot,.facts>li,.g2>section){transform:perspective(900px) rotateX(0);transition:transform .45s var(--ease)}
+
+/* ---- ten rules for how it feels */
+/* success is felt: the tick draws, and one ring leaves the button or the message */
+.tickb.btn{color:var(--ok);background:var(--ok-s);animation:felt .32s var(--ease)}
+.tickb::after,.toast .tk::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px var(--ok);opacity:0;animation:pulse .7s ease-out .1s}
+.tickb{position:relative}
+@keyframes felt{0%{transform:scale(.94)}55%{transform:scale(1.05)}}
+@keyframes pulse{from{opacity:.9;transform:none}to{opacity:0;transform:scale(1.16,1.5)}}
+.toast .tk{position:relative;display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#168a5a;color:#fff;animation:felt .32s var(--ease)}
+.toast .tk svg{width:17px;height:17px}
+.toast .tk path{stroke-dasharray:24;animation:ck .3s var(--ease) .1s both}
+.toast .tk::after{animation-name:pulse2}
+@keyframes pulse2{from{opacity:.9;transform:none}to{opacity:0;transform:scale(1.9)}}
+/* icons cross over with scale and blur */
+.swap{display:grid;place-items:center}
+.swap>*{grid-area:1/1;display:grid}
+.swap>:not(.on){opacity:0;transform:scale(.4);filter:blur(5px)}
+.swap.turn>.on{animation:iconin .24s var(--ease)}
+.swap.turn>:not(.on){animation:iconout .24s var(--ease)}
+.tickb svg,.prog::before{animation:iconin .24s var(--ease)}
+@keyframes iconin{from{opacity:0;transform:scale(.4);filter:blur(5px)}}
+@keyframes iconout{from{opacity:1;transform:none;filter:none}}
+/* what you pressed grows into the page or the panel */
+::view-transition-group(grow){animation-duration:.32s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+::view-transition-old(grow),::view-transition-new(grow){height:100%;width:100%;object-fit:cover;object-position:left top;animation-duration:.2s;overflow:clip}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
+/* everything else steps back while one thing asks for you */
+.veil{position:absolute;inset:0;z-index:5;background:var(--dim);animation:dims .18s ease-out}
+@keyframes dims{from{opacity:0}}
+.spot{position:absolute;z-index:6;border-radius:18px;box-shadow:0 0 0 4000px var(--dim);pointer-events:none;opacity:0;visibility:hidden}
+.spot.on{opacity:1;visibility:visible;animation:dims .18s ease-out}
+/* an answer to every press at once */
+.btn.asked{position:relative;pointer-events:none}
+.asked>*{opacity:.35}
+.btn.asked::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:turn .7s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+main,.view,.chat,.rail .scroll{overscroll-behavior:contain}
 @media(prefers-reduced-motion:reduce){
+ ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
  *,*::before,*::after{animation:none!important;transition:none!important}
  .busy .w{opacity:.7}
  .prog::after{width:76%;opacity:.6}

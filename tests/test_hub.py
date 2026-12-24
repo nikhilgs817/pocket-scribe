@@ -110,6 +110,18 @@ def test_videos_need_the_persons_ok_then_wait_a_week(app):
         assert Path(m["video_path"]).is_file()
 
 
+def test_a_favourite_keeps_its_video(app):
+    m = recording(age_days=100)
+    app.put("/api/hub/videos", json={"on": True, "days": 90})
+    run(app, "videos")
+    assert store.get(m["id"])["video_goes"]
+    assert app.patch(f"/api/sessions/{m['id']}", json={"loved": True}).json()["loved"] is True
+    assert store.get(m["id"])["video_goes"] is None
+    assert run(app, "videos")["result"] == "Nothing is that old yet"
+    assert app.get("/api/hub/videos/review?days=90").json()["groups"][0]["count"] == 0
+    assert app.patch(f"/api/sessions/{m['id']}", json={"loved": False}).json()["loved"] is False
+
+
 def test_turning_the_video_rule_off_keeps_marked_videos(app):
     m = recording(age_days=100)
     app.put("/api/hub/videos", json={"on": True, "days": 90})
