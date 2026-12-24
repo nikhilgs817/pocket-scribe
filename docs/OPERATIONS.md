@@ -69,4 +69,23 @@ The backups are on the same disk. To survive a broken disk, let your usual backu
 | `KTSCRIBE_PORT` | Another port than 8766 |
 | `KTSCRIBE_DATA` | Another folder for the data |
 | `KTSCRIBE_HOSTS` | Extra addresses the page may be opened under, separated by commas, if you put it behind your own sign-in |
+| `KTSCRIBE_PUBLIC_HOST` and three more | Your own web address, see below |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `LOCAL_AI_API_KEY` | Keys, on a computer without a credential store |
+
+## Your own web address
+
+Pocket Scribe listens on this computer only. To open it from elsewhere, put a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) with [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) in front, for example with Google sign-in. Pocket Scribe then checks the signed-in person itself as well.
+
+1. In Cloudflare, make the **Access application** for the address first, and allow only your own account.
+2. Set these four variables, for example with `setx` on Windows, and start Pocket Scribe again:
+
+| Variable | Example |
+|---|---|
+| `KTSCRIBE_PUBLIC_HOST` | `scribe.example.com` |
+| `KTSCRIBE_CF_TEAM` | `example.cloudflareaccess.com` |
+| `KTSCRIBE_CF_AUD` | The **Application Audience (AUD) Tag** of the Access application |
+| `KTSCRIBE_ALLOWED_EMAILS` | `you@example.com`, more separated by commas |
+
+3. Last, add the address to the tunnel, with `http://127.0.0.1:8766` as the service.
+
+If one of the four is missing, Pocket Scribe doesn't start, and `data\server.log` says which. A person who isn't listed gets a refusal, even if Cloudflare let them in. Command Center's connection (`/mcp`) never works from outside. On this computer nothing changes.

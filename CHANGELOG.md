@@ -1,5 +1,9 @@
 # What's new
 
+## 2.3.0 · Desktop
+
+- **Your own web address.** Open Pocket Scribe from elsewhere behind Cloudflare Access, for example with Google sign-in. It checks the signed-in person itself, and doesn't start if that isn't set up. Off unless you set it. See [Your own web address](docs/OPERATIONS.md#your-own-web-address).
+
 ## 2.2.0 · Desktop
 
 - **New colours.** A light and a dark canvas with white or near-black cards, and one red for where you are and what to press.
