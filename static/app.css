@@ -243,6 +243,13 @@ textarea.txt{padding:12px 14px;min-height:92px}
 .job .jr{grid-template-columns:auto auto minmax(0,1.4fr) minmax(0,1fr) auto auto}
 .job .jr p{color:var(--text)}
 .hist{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 16px;border-top:1px solid var(--line);padding-top:12px;font-size:14.5px;animation:up .2s var(--ease)}
+.jh{color:var(--strong)}
+.facts small{display:block;color:var(--muted);font-size:14px}
+.look .rows small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.hist .rows.at{display:block}
+.look .rows .num{flex:none}
+.job .last{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+.look b{color:var(--strong)}
 .hist time{color:var(--muted)}
 .disk{display:flex;height:30px;border-radius:10px;overflow:hidden;gap:3px}
 .disk i{background:var(--c);animation:grow2 .7s var(--ease) both;transform-origin:0 0}
@@ -294,7 +301,7 @@ textarea.txt{padding:12px 14px;min-height:92px}
 @container main (min-width:1100px){.hubg{grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr)!important}}
 @container main (min-width:1480px){.cols.m.a{grid-template-columns:minmax(340px,24%) minmax(0,1fr) minmax(330px,23%)}}
 @container main (min-width:1400px){.pick{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@container main (min-width:1700px){.jobs{display:grid;grid-template-columns:1fr 1fr}.job{justify-content:center}.job .jr{grid-template-columns:auto auto minmax(0,1fr) auto auto}.job .jr .last{grid-column:3/-1;grid-row:2}.wave{height:96px}.view{padding-inline:34px}}
+@container main (min-width:1700px){.jobs{display:grid;grid-template-columns:1fr 1fr}.job{justify-content:flex-start}.jobs>.job:last-child:nth-child(odd),.jobs>.job:has(.hist){grid-column:1/-1}.job .jr{grid-template-columns:auto auto minmax(0,1fr) auto auto}.job .jr .last{grid-column:3/-1;grid-row:2}.wave{height:96px}.view{padding-inline:34px}}
 @container main (max-width:1100px){.job .jr{grid-template-columns:auto auto minmax(0,1fr) auto auto}.job .jr .last{grid-column:3/-1;grid-row:2}}
 @container main (max-width:759px){
  .sess{height:auto;grid-template-rows:auto auto}.view,.out,.media{overflow:visible}
@@ -307,7 +314,7 @@ textarea.txt{padding:12px 14px;min-height:92px}
  .tl{grid-template-columns:auto minmax(0,1fr);gap:8px 12px}.tl .time{grid-column:2;grid-row:2}.tl .steps{grid-column:1/-1}.tl #pct{grid-column:1;grid-row:1}
  .wave{height:58px}.wave .bars i:nth-child(2n){display:none}
  .view{padding:14px 16px 20px}
- .job .jr{grid-template-columns:auto minmax(0,1fr) auto}.job .ji{display:none}.job .jr .last,.job .jr .run2,.job .jr .more{grid-column:2/-1;grid-row:auto;justify-self:start}
+ .job .jr{grid-template-columns:auto minmax(0,1fr) auto}.job .ji{display:none}.job .jr .last{grid-column:2/-1;grid-row:auto}.job .jr>div:nth-child(3){grid-column:2/-1}.job .jr .run2{grid-column:2;justify-self:start}.job .jr .more{grid-column:3}
  .mrow{grid-template-columns:minmax(0,1fr) auto}.mrow>div{grid-column:1/-1}
 }
 @container app (max-width:1120px){.ai span{display:none}}

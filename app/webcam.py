@@ -155,6 +155,17 @@ def discard(rid: str):
     shutil.rmtree(d, ignore_errors=True)
 
 
+def active() -> bool:
+    """A recording on this PC got a piece in the last seconds, so this is no moment to restart."""
+    for info in root().glob("*/info.json") if root().is_dir() else []:
+        try:
+            if time.time() - info.stat().st_mtime < STALE_SECONDS:
+                return True
+        except OSError:
+            pass
+    return False
+
+
 def leftovers(now: float | None = None) -> list[dict]:
     """Recordings that stopped getting pieces without being finished, e.g. the page was closed."""
     now = now or time.time()

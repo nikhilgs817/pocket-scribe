@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Turns recorded calls into transcripts, screenshots and documents, on your own PC.">
 <link rel="icon" href="/static/icon.svg">
-<link rel="stylesheet" href="/static/base.css?v=4">
-<link rel="stylesheet" href="/static/app.css?v=4">
+<link rel="stylesheet" href="/static/base.css?v=5">
+<link rel="stylesheet" href="/static/app.css?v=5">
 </head>
 <body>
 <div id="root">
@@ -20,7 +20,7 @@
   try { const t = JSON.parse(localStorage.getItem('ps-theme')) || 'system'; document.getElementById('app').dataset.t = t === 'system' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : t; } catch {}
 </script>
 <script src="/static/vendor/marked.min.js"></script>
-<script src="/static/record.js?v=4"></script>
-<script src="/static/app.js?v=4"></script>
+<script src="/static/record.js?v=5"></script>
+<script src="/static/app.js?v=5"></script>
 </body>
 </html>

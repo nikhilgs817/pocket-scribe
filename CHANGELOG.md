@@ -1,5 +1,13 @@
 # What's new
 
+## 2.2.0 · Desktop
+
+- **Every job in one list.** The Automation Hub now also shows the work that had no line: doing what the AI missed, finishing what was cut off, the monthly backup test, the trash, the clean-ups and the log.
+- **Did it run?** Each job says when it last worked, and says so when it failed or didn't run. Command Center gets the same.
+- **Started by you.** The follow-up invite that waits for you to send it, restoring, restarting and resetting, each with the last time you did it.
+- **Clean up leftovers.** Sound copies, old downloads and broken-off phone copies, after 7 days. It is off until you press **Review**, see what it would delete, and turn it on. Old videos work the same way now.
+- **A missed Sunday** no longer means waiting a week: the update runs when the PC is on again. It never restarts during a recording.
+
 ## 2.1.0 · Desktop
 
 - **New screens.** Recordings are in the sidebar, the sound wave is the timeline, and progress shows only while something is being made. Light and dark, any window size.

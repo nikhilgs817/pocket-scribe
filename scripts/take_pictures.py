@@ -102,6 +102,10 @@ def stills(new, theme):
     page.click("#h-backup")
     page.evaluate("document.getElementById('h-backup').closest('.job').scrollIntoView({block: 'center'})")
     save(page, "hub-history")
+    page.click("#look-leftovers")
+    page.wait_for_selector("#rul")
+    page.evaluate("document.getElementById('look-leftovers').closest('.job').scrollIntoView({block: 'center'})")
+    save(page, "hub-review")
     page.click("#n-set")
     for choice in ("none", "local", "key", "bridge"):
         page.click("#ai-" + choice)
