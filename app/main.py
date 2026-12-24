@@ -11,8 +11,9 @@ from pathlib import Path
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
-from . import __version__, ccmcp, config, demo, exporters, hub, llm, media, outputs, phone_inbox, pipeline, prompts, secret_store, store, webcam
+from . import __version__, access, ccmcp, config, demo, exporters, hub, llm, media, outputs, phone_inbox, pipeline, prompts, secret_store, store, webcam
 
 STATIC = config.ROOT / "static"
 VIDEO_EXT = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".ts",
@@ -20,16 +21,25 @@ VIDEO_EXT = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".wmv", ".flv", ".
 
 app = FastAPI(title="Pocket Scribe Desktop")
 hub.build().mount(app)
-LOCAL = {"127.0.0.1", "localhost", "[::1]", *os.environ.get("KTSCRIBE_HOSTS", "").split(",")} - {""}
+EXTRA = set(os.environ.get("KTSCRIBE_HOSTS", "").lower().split(",")) - {""}       # behind a sign-in of the person's own
+LOCAL = {"127.0.0.1", "localhost", "[::1]"} | EXTRA
+ACCESS = access.from_env()
 
 
 @app.middleware("http")
 async def _only_this_page(request: Request, call_next):
-    """Another website open in the same browser can't read or change anything here."""
+    """Another website open in the same browser can't read or change anything here, and from outside only listed people can."""
     host = request.headers.get("host", "")
     origin = request.headers.get("origin")
-    if re.sub(r":\d+$", "", host) not in LOCAL or (origin and origin.split("://")[-1] != host):
+    name = re.sub(r":\d+$", "", host).lower()
+    public = ACCESS is not None and name == ACCESS.host
+    if not (public or name in LOCAL) or (origin and origin.split("://")[-1] != host):
         return JSONResponse({"detail": "Open Pocket Scribe at its own address."}, status_code=403)
+    if public or (name not in EXTRA and access.from_outside(request.headers)):
+        if not ACCESS or not await run_in_threadpool(ACCESS.who, request.headers.get(access.HEADER)):
+            return JSONResponse({"detail": "This account can't open Pocket Scribe."}, status_code=403)
+        if request.url.path.rstrip("/") == "/mcp":        # Command Center runs on this computer
+            return JSONResponse({"detail": "Not here."}, status_code=404)
     return await call_next(request)
 
 
