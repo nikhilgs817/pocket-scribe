@@ -12,7 +12,7 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
-from . import __version__, backup, ccmcp, config, leftovers, llm, phone_inbox, pipeline, store, updater, webcam
+from . import __version__, backup, ccmcp, config, leftovers, llm, phone_inbox, pipeline, startup, store, updater, webcam
 
 TRASH_DAYS = 30
 HOLD_DAYS = 7                 # an old video is marked, then deleted this many days later
@@ -199,6 +199,13 @@ def _restore(args, progress):
     return f"{done['recordings']} recordings back to how they were"
 
 
+def _start(args, progress):
+    if not startup.is_on():
+        raise ccmcp.ToolError("It is switched off. Switch it on first.")
+    startup.set_on(True)
+    return "Checked, it starts when you sign in"
+
+
 def _trash(args, progress):
     n = store.purge_trash(TRASH_DAYS)
     return f"Deleted {n}" if n else "Nothing older than 30 days"
@@ -265,6 +272,8 @@ JOBS = {
     "log": ("Keep the log small", "Cuts it back to its last part when it passes 2 MB", _log, False),
     "carry": ("Finish what was cut off", "A recording that was being worked on when Pocket Scribe closed", _carry, False),
     "retry": ("Do what the AI missed", "When a local AI or AI Bridge was off and is back", _retry, False),
+    "start": ("Start with Windows", "Starts Pocket Scribe, hidden, when you sign in, so your web address answers", _start,
+              False),
     "send": ("Send the follow-up invite", "Opens the invite. You read it and send it from your own calendar", _send, False),
     "restore": ("Restore a backup", "Puts the text and settings of one night back", _restore, True),
     "restart": ("Restart", "Stops and starts Pocket Scribe", _restart, False),
@@ -480,15 +489,22 @@ def space() -> dict:
     return out
 
 
+def shown() -> dict:
+    """The jobs this computer has: starting with Windows exists only there."""
+    return {job: row for job, row in JOBS.items() if job != "start" or startup.supported()}
+
+
 def view() -> dict:
     s, history = config.load(), _state()["history"]
     jobs = {}
-    for job, (name, about, _, _) in JOBS.items():
+    for job, (name, about, _, _) in shown().items():
         latest = server._latest(job)
         row = {"id": job, "name": name, "about": about, "history": history.get(job, []),
                "running": bool(latest and latest["state"] == "running")}
         if job in SWITCH:
             row["on"] = bool(s[SWITCH[job]])
+        if job == "start":
+            row["on"] = startup.is_on()
         if job in DAILY:
             row.update(on=s["schedule"][job]["enabled"], time=s["schedule"][job]["time"], day=s["schedule"][job].get("day"))
         row.update(health(job))
@@ -527,6 +543,8 @@ def switch(job: str, on: bool, days: int | None = None):
     elif job == "leftovers":
         config.save({"clean_leftovers_ok": on})
         set_schedule(job, on)
+    elif job == "start" and startup.supported():
+        startup.set_on(on)
     elif job in SWITCH:
         config.save({SWITCH[job]: on})
     elif job in DAILY:
@@ -572,6 +590,8 @@ SETTINGS = [
         {"key": "drive_outputs", "label": "Copy results to Google Drive", "type": "switch"},
         {"key": "auto_carry", "label": "Finish what was cut off", "type": "switch"},
         {"key": "auto_retry", "label": "Do what the AI missed", "type": "switch"},
+        *([{"key": "start_with_windows", "label": "Start with Windows", "type": "switch"}]
+          if startup.supported() else []),
         {"key": "phone_poll_seconds", "label": "Look for phone recordings every (seconds)", "type": "number",
          "min": 15, "max": 3600}]},
     {"id": "ai", "label": "AI", "fields": [
@@ -585,10 +605,15 @@ SETTINGS = [
 
 def _read() -> dict:
     s = config.load()
-    return {f["key"]: s[f["key"]] for g in SETTINGS for f in g["fields"]}
+    return {f["key"]: startup.is_on() if f["key"] == "start_with_windows" else s[f["key"]]
+            for g in SETTINGS for f in g["fields"]}
 
 
 def _write(changes: dict) -> None:
+    changes = dict(changes)
+    on = changes.pop("start_with_windows", None)
+    if on is not None and startup.supported():
+        startup.set_on(bool(on))
     config.save(config.on_provider_change(changes))
 
 
@@ -596,13 +621,13 @@ def build() -> ccmcp.CcServer:
     global server
     server = ccmcp.CcServer(llm.APP_ID, "Pocket Scribe Desktop", __version__,
                             history_path=config.DATA_DIR / "runs.sqlite")
-    for job, (name, about, fn, ok) in JOBS.items():
+    for job, (name, about, fn, ok) in shown().items():
         daily = {}
         if job in DAILY and job not in ("update", "test"):
             daily = {"read_schedule": lambda j=job: _get_schedule(j),
                      "write_schedule": lambda c, j=job: set_schedule(j, c["enabled"], c["time"])}
         when = {"pick": "While Pocket Scribe runs", "update": "Every Sunday, 03:00", "test": "On the 1st of each month, 02:30",
-                "carry": "When Pocket Scribe starts", "retry": "Every 2 minutes", "send": "When you do it"}.get(job)
+                "carry": "When Pocket Scribe starts", "start": "When you sign in to Windows", "retry": "Every 2 minutes", "send": "When you do it"}.get(job)
         server.add_job(job, name, _wrap(job, fn), about=about, flags=["confirm"] if ok else
                        ["restart"] if job == "restart" else [],
                        args=[{"key": "backup", "label": "Backup file", "type": "text", "help": "Empty is the newest"}]

@@ -475,3 +475,22 @@ def test_update_check_and_checksum(app, monkeypatch, tmp_path):
         z.writestr("../evil.py", "")
     with pytest.raises(RuntimeError, match="unsafe"):
         updater.unpack(bad.getvalue(), tmp_path / "v")
+
+
+def test_start_with_windows_is_a_job_with_a_switch(app, windows_startup):
+    def row():
+        return app.get("/api/hub").json()["jobs"]["start"]
+    assert row()["on"] is False
+    assert run(app, "start")["state"] == "failed"
+    assert app.put("/api/hub/start", json={"on": True}).status_code == 200
+    assert row()["on"] is True
+    assert windows_startup.value.startswith("conhost.exe --headless ") and windows_startup.value.endswith("--at-signin")
+    assert run(app, "start")["state"] == "ok"
+    assert app.put("/api/hub/start", json={"on": False}).status_code == 200
+    assert windows_startup.value is None
+
+
+def test_start_with_windows_is_absent_elsewhere(app, monkeypatch):
+    monkeypatch.setattr(hub.startup, "supported", lambda: False)
+    assert "start" not in app.get("/api/hub").json()["jobs"]
+    assert app.put("/api/hub/start", json={"on": True}).status_code == 404

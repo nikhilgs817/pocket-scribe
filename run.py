@@ -24,6 +24,11 @@ def wait_for_port():
 if __name__ == "__main__":
     if "--demo" in sys.argv:            # made-up recordings in a folder of their own
         os.environ["KTSCRIBE_DEMO"] = "1"
+    if "--at-signin" in sys.argv:      # started by Windows with nobody watching: what it says goes to the log
+        os.environ["KTSCRIBE_AT_SIGNIN"] = "1"
+        data = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+        os.makedirs(data, exist_ok=True)
+        sys.stdout = sys.stderr = open(os.path.join(data, "server.log"), "a", encoding="utf-8", buffering=1)
     if "--wait" in sys.argv:
         wait_for_port()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
