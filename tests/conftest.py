@@ -28,3 +28,13 @@ def keys(monkeypatch):
     keyring.set_keyring(memory)
     yield memory
     keyring.set_keyring(before)
+
+
+@pytest.fixture(autouse=True)
+def windows_startup(monkeypatch):
+    """Tests never touch this computer's real start-up entries, and see the job on every system."""
+    from app import startup
+    memory = startup._Memory()
+    monkeypatch.setattr(startup, "store", memory)
+    monkeypatch.setattr(startup, "supported", lambda: True)
+    return memory

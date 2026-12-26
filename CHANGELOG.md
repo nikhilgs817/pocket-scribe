@@ -1,5 +1,9 @@
 # What's new
 
+## 2.4.0 · Desktop
+
+- **Start with Windows.** A switch in the Automation Hub starts Pocket Scribe, hidden, when you sign in. Command Center shows the same switch. Windows only, and off until you turn it on.
+
 ## 2.3.0 · Desktop
 
 - **Your own web address.** Open Pocket Scribe from elsewhere behind Cloudflare Access, for example with Google sign-in. It checks the signed-in person itself, and doesn't start if that isn't set up. Off unless you set it. See [Your own web address](docs/OPERATIONS.md#your-own-web-address).

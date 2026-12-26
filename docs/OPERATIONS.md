@@ -62,6 +62,10 @@ To go back: **Automation Hub › Restore a backup › Choose**, and pick a night
 
 The backups are on the same disk. To survive a broken disk, let your usual backup program copy `data\backups`.
 
+## Start with Windows
+
+On Windows, turn on **Automation Hub › Start with Windows** to have Pocket Scribe start, without a window, when you sign in. It adds one entry for your Windows user only, and switching it off removes it. Use it if you open Pocket Scribe [under your own web address](#your-own-web-address).
+
 ## Settings for the environment
 
 | Variable | What it does |

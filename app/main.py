@@ -50,6 +50,8 @@ def _startup():
         demo.seed()
     config.migrate()
     hub.carry_on_after_start()
+    if os.environ.pop("KTSCRIBE_AT_SIGNIN", ""):
+        hub.note("start", "Started when you signed in")
     pipeline.start_worker()
     hub.start()
     threading.Thread(target=_phone_watcher, daemon=True, name="phone-watcher").start()
@@ -438,7 +440,7 @@ def hub_view():
 
 @app.put("/api/hub/{job}")
 def hub_change(job: str, body: dict = Body(...)):
-    if job not in hub.SWITCH and job not in hub.DAILY:
+    if job not in hub.SWITCH and job not in hub.DAILY and not (job == "start" and job in hub.shown()):
         raise HTTPException(404)
     if body.get("time") is not None:
         hub.set_schedule(job, at=str(body["time"]))
