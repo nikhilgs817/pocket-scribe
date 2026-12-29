@@ -18,11 +18,13 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -77,20 +79,28 @@ def post(path: str, body: dict | None = None):
         return json.loads(r.read())
 
 
-def running() -> str:
+def running(root: Path | None = None) -> str:
     try:
         return get("/api/version", timeout=2)["version"]
+    except urllib.error.HTTPError:               # 2.0.0 has no /api/version: it answers /api/health
+        try:
+            get("/api/health", timeout=10)
+        except OSError:
+            return ""
+        if not root:
+            return "an old version"
+        return re.search(r'__version__ = "([^"]+)"', (root / "app" / "__init__.py").read_text(encoding="utf-8"))[1]
     except OSError:
         return ""
 
 
-def wait_for(version: str, seconds: int, what: str):
+def wait_for(version: str, seconds: int, what: str, root: Path | None = None):
     end = time.time() + seconds
     while time.time() < end:
-        if running() == version:
+        if running(root) == version:
             return check(True, f"{what}: {version} answers")
         time.sleep(1)
-    check(False, f"{what}: {version} did not answer within {seconds} s (got {running() or 'nothing'})")
+    check(False, f"{what}: {version} did not answer within {seconds} s (got {running(root) or 'nothing'})")
 
 
 def stop():
@@ -195,7 +205,7 @@ def command_center(old_zip: Path, new_zip: Path, root: Path, old: str, new: str,
     old_files = unzip(old_zip, root)
     setup(root)
     start(root)
-    wait_for(old, 90, "old version")
+    wait_for(old, 90, "old version", root)
     seed(root, "Payroll server handover", "Certificate renewal", "Nightly batch walkthrough")
     before = recordings(root)
     same_recordings(root, before, old)
@@ -223,7 +233,7 @@ def command_center(old_zip: Path, new_zip: Path, root: Path, old: str, new: str,
     shutil.copytree(snapshot, root, dirs_exist_ok=True)
     setup(root)
     start(root)
-    wait_for(old, 120, "after going back")
+    wait_for(old, 120, "after going back", root)
     same_recordings(root, before, "after going back")
     stop()
 
