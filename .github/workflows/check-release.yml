@@ -2,9 +2,13 @@
 # version with made-up recordings, and going back. See scripts/check_release.py.
 name: Check release
 
+# The Release workflow calls this after it publishes. A release made by a workflow starts no other workflow by itself.
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
   pull_request:
     paths: ['scripts/check_release.py', '.github/workflows/check-release.yml']
   workflow_dispatch:
@@ -28,7 +32,7 @@ jobs:
       - name: Check the release
         shell: pwsh
         env:
-          TAG: ${{ inputs.tag || github.event.release.tag_name || 'v2.4.0' }}
+          TAG: ${{ inputs.tag || 'v2.4.0' }}
         run: python scripts/check_release.py $env:TAG --work "$env:RUNNER_TEMP\release-check"
       - uses: actions/upload-artifact@v4
         if: always()
