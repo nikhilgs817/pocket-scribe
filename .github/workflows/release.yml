@@ -74,3 +74,10 @@ jobs:
           (cd out && sha256sum *.zip > SHA256SUMS.txt)
           echo "Pocket Scribe Desktop $VERSION. See CHANGELOG.md for what's new." > notes.md
           gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Pocket Scribe Desktop $VERSION" --notes-file notes.md
+
+  # Download what was just published onto a clean Windows PC and try it.
+  check:
+    needs: release
+    uses: ./.github/workflows/check-release.yml
+    with:
+      tag: ${{ github.ref_name }}
