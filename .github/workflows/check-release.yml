@@ -1,0 +1,38 @@
+# Downloads a published release on a clean Windows PC and checks it: checksum, install, demo, update from an older
+# version with made-up recordings, and going back. See scripts/check_release.py.
+name: Check release
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths: ['scripts/check_release.py', '.github/workflows/check-release.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to check, such as v2.4.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check the release
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name || 'v2.4.0' }}
+        run: python scripts/check_release.py $env:TAG --work "$env:RUNNER_TEMP\release-check"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-check
+          path: ${{ runner.temp }}/release-check/shots
+          if-no-files-found: ignore
