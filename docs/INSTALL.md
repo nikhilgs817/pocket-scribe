@@ -142,6 +142,7 @@ If something doesn't arrive, see [Troubleshooting](user-guide.md#troubleshooting
 | Task | How |
 |---|---|
 | Update | It happens by itself on Sunday night, or press **Run now** at **Update Pocket Scribe** in the Automation Hub. Your recordings and settings stay |
+| Update from 2.0.0, which has no update job | **Settings › Quit Pocket Scribe**, extract the new zip over the folder, then run **`Setup Pocket Scribe Desktop.bat`** again. Your recordings stay |
 | Move | **Settings › Look › Stop**, move the whole folder, run setup again |
 | Another port | Set `KTSCRIBE_PORT=8800` before starting `start.bat` |
 | See what went wrong | `start.bat` shows the messages, and they are kept in `data\server.log` |
