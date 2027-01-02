@@ -8,6 +8,8 @@ The line at the top is today, from midnight to midnight: what has run, and what 
 
 ## The jobs
 
+On [a server](SERVER.md#what-is-different-on-a-server) the list is shorter: no update and no Start with Windows.
+
 **What it does by itself**
 
 | Job | When | What it does |
@@ -74,6 +76,7 @@ On Windows, turn on **Automation Hub › Start with Windows** to have Pocket Scr
 | `KTSCRIBE_DATA` | Another folder for the data |
 | `KTSCRIBE_HOSTS` | Extra addresses the page may be opened under, separated by commas, if you put it behind your own sign-in |
 | `KTSCRIBE_PUBLIC_HOST` and three more | Your own web address, see below |
+| `KTSCRIBE_SERVER` and the sign-in settings | Only for a server, see [Run it on a server](SERVER.md#settings) |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `LOCAL_AI_API_KEY` | Keys, on a computer without a credential store |
 
 ## Your own web address

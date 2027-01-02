@@ -1,0 +1,46 @@
+# Pocket Scribe. Secrets are never written here: they live in Kubernetes Secrets that you name under `secrets`.
+# See docs/SERVER.md.
+publicUrl: ""                 # the address people open; taken from ingress.host when empty
+signIn:
+  allowedEmails: []           # who may come in; empty lets nobody in
+  sessionHours: 24
+  oidc:
+    issuer: ""                # empty: Google
+  gateway:                    # instead of OIDC, when a gateway such as Cloudflare Access signs people in
+    jwksUrl: ""
+    audience: ""
+    issuer: ""
+    header: ""
+
+# Kubernetes Secrets whose keys become settings: KTSCRIBE_OIDC_CLIENT_ID, KTSCRIBE_OIDC_CLIENT_SECRET,
+# KTSCRIBE_SESSION_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
+secrets: []
+
+image:
+  repository: ghcr.io/nikhilgs817/pocket-scribe
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+fullnameOverride: ""
+labels: {}
+annotations: {}
+env:
+  TZ: Etc/UTC                 # the nightly jobs run in this time zone
+service:
+  type: ClusterIP
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}             # recordings are large: with nginx, set nginx.ingress.kubernetes.io/proxy-body-size: "0"
+  tlsSecret: ""
+persistence:
+  size: 20Gi                  # recordings, documents, backups and the 1.6 GB speech model
+  storageClass: ""
+  existingClaim: ""
+resources:                    # the speech model wants memory and processors; a transcript is faster with more of both
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    memory: 6Gi

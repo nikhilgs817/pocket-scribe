@@ -8,7 +8,7 @@ Pocket Scribe records audio or audio with video on Android. Named recordings syn
 
 The app follows the phone's light or dark mode, or the choice in **Settings › Appearance**, with the same colours as the desktop app.
 
-See the [install guide](../docs/INSTALL.md#5-pocket-scribe-on-the-phone) and the [user guide](../docs/user-guide.md#on-the-phone).
+See the [install guide](../docs/INSTALL.md#5-pocket-scribe-on-the-phone) and the [user guide](../docs/USER-GUIDE.md#on-the-phone).
 
 ## Build from source
 
