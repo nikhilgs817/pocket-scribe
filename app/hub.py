@@ -285,6 +285,10 @@ BY_HAND = ("send", "restore", "restart", "reset")
 
 # ----------------------------------------------------------------------------- schedule
 
+def daily() -> tuple:
+    return tuple(job for job in DAILY if job in shown())
+
+
 def _get_schedule(job: str) -> dict:
     row = config.load()["schedule"][job]
     return {"enabled": bool(row["enabled"]), "time": row["time"], "timezone": "local"}
@@ -329,7 +333,7 @@ def _mark(job: str, day: str):
 def tick(now: time.struct_time | None = None) -> list[str]:
     now, started = now or time.localtime(), []
     rows = config.load()["schedule"]
-    for job in DAILY:
+    for job in daily():
         last = _state()["last"].get(job, "")
         if not last and job != "test":         # new here: start with today's time, don't catch up on the days before
             last = time.strftime("%Y-%m-%d", time.localtime(time.mktime(now) - 86400))
@@ -455,7 +459,7 @@ def _cc_health(job: str) -> dict:
 
 
 def next_run() -> dict | None:
-    found = [{"job": job, "name": JOBS[job][0], "at": at} for job in DAILY if (at := health(job)["next"])]
+    found = [{"job": job, "name": JOBS[job][0], "at": at} for job in daily() if (at := health(job)["next"])]
     return min(found, key=lambda r: r["at"]) if found else None
 
 
@@ -490,8 +494,9 @@ def space() -> dict:
 
 
 def shown() -> dict:
-    """The jobs this computer has: starting with Windows exists only there."""
-    return {job: row for job, row in JOBS.items() if job != "start" or startup.supported()}
+    """The jobs this computer has: starting with Windows exists only there, and a container is updated from outside."""
+    return {job: row for job, row in JOBS.items()
+            if (job != "start" or startup.supported()) and not (job == "update" and config.SERVER)}
 
 
 def view() -> dict:
@@ -645,7 +650,9 @@ def start():
 
 
 def restart():
-    """Start a fresh copy that waits for this one to let go of the port, then leave."""
+    """Start a fresh copy that waits for this one to let go of the port, then leave. A container is started again by whatever runs it."""
+    if config.SERVER:
+        os._exit(0)
     flags = 0x08000000 | 0x00000200 if os.name == "nt" else 0       # no window, own process group
     config.ensure_dirs()
     with open(config.DATA_DIR / "server.log", "ab") as log:

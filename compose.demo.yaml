@@ -1,0 +1,10 @@
+# Made-up recordings, no sign-in, this machine only. Use it with compose.yaml, and never on a public address:
+#   docker compose -f compose.yaml -f compose.demo.yaml up
+name: pocket-scribe-demo
+services:
+  app:
+    environment:
+      KTSCRIBE_SERVER: "0"
+      KTSCRIBE_DEMO: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8766/api/version', timeout=3)"]

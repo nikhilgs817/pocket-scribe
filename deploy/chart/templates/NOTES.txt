@@ -1,0 +1,10 @@
+Pocket Scribe is starting. The first recording takes longer, while it fetches its speech model.
+
+{{ if .Values.ingress.enabled -}}
+Open https://{{ .Values.ingress.host }} and sign in.
+{{- else -}}
+It has no public address yet. Set ingress.enabled and ingress.host, or publicUrl behind your own gateway.
+{{- end }}
+{{ if not .Values.signIn.allowedEmails }}
+Nobody can sign in yet: add addresses to signIn.allowedEmails.
+{{- end }}

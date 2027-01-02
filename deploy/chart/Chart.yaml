@@ -1,0 +1,9 @@
+apiVersion: v2
+name: pocket-scribe
+description: Recordings of handover calls become a transcript, screenshots and a document. The page sits behind sign-in.
+type: application
+version: 2.5.0
+appVersion: "2.5.0"
+dependencies:
+  - name: app-base          # a copy of command-center kits/chart/app-base, unchanged
+    version: 0.1.0

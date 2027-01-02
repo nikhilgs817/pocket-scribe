@@ -1,5 +1,5 @@
 # On a vX.Y.Z tag: run the desktop tests, then publish pocket-scribe-desktop-X.Y.Z.zip (the repository at that tag,
-# without the phone app) with SHA256SUMS.txt. Install Hub installs Pocket Scribe Desktop from these releases.
+# without the phone app), the Helm chart and SHA256SUMS.txt, and push the container image for amd64 and arm64. Install Hub installs Pocket Scribe Desktop from these releases.
 # The phone APK is not published here: its Google sign-in is tied to the key it is built with on your PC.
 name: Release
 
@@ -22,6 +22,72 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q tests
+      - name: Check the Helm chart
+        run: |
+          helm lint deploy/chart
+          helm template check deploy/chart --set ingress.enabled=true,ingress.host=scribe.example.com,ingress.tlsSecret=tls --set 'secrets={signin}' >/dev/null
+
+  # A new Kubernetes cluster, made for this run: install the chart, turn a spoken recording into a transcript, then
+  # restart, upgrade and roll back, and look that everything is still there.
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build the image and a recording
+        run: |
+          docker build -t pocket-scribe:check .
+          pip install -q 'PyJWT[crypto]' starlette
+          sudo apt-get update -q && sudo apt-get install -yq espeak-ng ffmpeg >/dev/null
+          espeak-ng -s 140 -w said.wav "First we stop the web server. Then we copy the new certificate. At the end we start the web server again."
+          ffmpeg -v error -f lavfi -i testsrc=s=640x360:r=5 -i said.wav -shortest -pix_fmt yuv420p handover.mp4
+      - name: Install it in a new cluster
+        run: |
+          kind create cluster --name check --wait 120s
+          kind load docker-image pocket-scribe:check --name check
+          KEY=$(openssl rand -hex 32); echo "::add-mask::$KEY"; echo "KTSCRIBE_SESSION_KEY=$KEY" >> "$GITHUB_ENV"
+          kubectl create secret generic signin --from-literal=KTSCRIBE_SESSION_KEY="$KEY" \
+            --from-literal=KTSCRIBE_OIDC_CLIENT_ID=check --from-literal=KTSCRIBE_OIDC_CLIENT_SECRET=check
+          cat > values.yaml <<'EOF'
+          publicUrl: https://scribe.example.com
+          signIn: {allowedEmails: [sam@example.com]}
+          secrets: [signin]
+          image: {repository: pocket-scribe, tag: check, pullPolicy: Never}
+          persistence: {size: 5Gi}
+          EOF
+          helm install scribe deploy/chart -f values.yaml --wait --timeout 4m
+      - name: Use it, restart it, upgrade it, roll it back
+        run: |
+          DEPLOY=$(kubectl get deploy -o name | head -1)
+          SERVICE=$(kubectl get svc -l app.kubernetes.io/instance=scribe -o name | head -1)
+          forward() { pkill -f 'kubectl port-forward' || true; kubectl port-forward "$SERVICE" 18766:8766 >/dev/null & for i in $(seq 30); do curl -sf http://127.0.0.1:18766/readyz >/dev/null && return; sleep 1; done; exit 1; }
+          U=http://127.0.0.1:18766
+          forward; python scripts/check_server.py shut $U; python scripts/check_server.py add $U handover.mp4
+          kubectl rollout restart "$DEPLOY"; kubectl rollout status "$DEPLOY" --timeout=3m
+          forward; python scripts/check_server.py same $U; python scripts/check_server.py restore $U
+          helm upgrade scribe deploy/chart -f values.yaml --set env.TZ=Europe/Paris --wait --timeout 4m
+          forward; python scripts/check_server.py same $U
+          helm rollback scribe 1 --wait --timeout 4m
+          forward; python scripts/check_server.py same $U
+      - name: What the cluster says
+        if: failure()
+        run: |
+          kubectl get all,pvc; kubectl describe pods | tail -40; kubectl logs --tail=80 -l app.kubernetes.io/instance=scribe
+
+  # The same image on an ARM computer, such as a Raspberry Pi or an ARM server.
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build it and open the demo
+        run: |
+          docker build -t pocket-scribe:check .
+          KTSCRIBE_IMAGE=pocket-scribe:check docker compose -f compose.yaml -f compose.demo.yaml up -d --no-build
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8766/ | grep -q 'Pocket Scribe' && exit 0; sleep 1; done
+          docker compose -f compose.yaml -f compose.demo.yaml logs; exit 1
 
   # A clean Windows PC: run the setup a person would run, start the app from it, and look at the page.
   windows:
@@ -55,7 +121,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, windows]
+    needs: [test, windows, cluster, arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -71,9 +137,29 @@ jobs:
           fi
           mkdir -p out
           git archive --format=zip -o "out/pocket-scribe-desktop-$VERSION.zip" HEAD -- . ':(exclude)pocket-scribe'
-          (cd out && sha256sum *.zip > SHA256SUMS.txt)
+          helm package deploy/chart -d out
+          (cd out && sha256sum *.zip *.tgz > SHA256SUMS.txt)
           echo "Pocket Scribe Desktop $VERSION. See CHANGELOG.md for what's new." > notes.md
           gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Pocket Scribe Desktop $VERSION" --notes-file notes.md
+
+  image:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, cluster, arm64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push the image for amd64 and arm64
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 -t "$IMAGE:${GITHUB_REF_NAME#v}" -t "$IMAGE:latest" --push .
 
   # Download what was just published onto a clean Windows PC and try it.
   check:

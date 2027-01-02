@@ -2,7 +2,7 @@
 
 Paste the prompt below into **Claude Cowork** on the Windows PC where you want the app. Cowork checks the PC first, tells you what it will install, waits for your yes, installs, then checks it works.
 
-It only sets up the **desktop** app. The phone app and the one-time Google setup are in the [install guide](INSTALL.md#5-pocket-scribe-on-the-phone).
+It only sets up the **desktop** app. The phone app and the one-time Google setup are in the [install guide](../INSTALL.md#5-pocket-scribe-on-the-phone).
 
 ---
 
@@ -75,4 +75,4 @@ Rules:
 
 When it's done you'll see the main page:
 
-![Pocket Scribe Desktop main page](images/document-light.webp)
+![Pocket Scribe Desktop main page](../images/document-light.webp)

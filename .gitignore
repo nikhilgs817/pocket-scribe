@@ -6,3 +6,4 @@ __pycache__/
 *.exe
 *.spec
 setup_status.txt
+server.env

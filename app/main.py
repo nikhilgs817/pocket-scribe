@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, access, ccmcp, config, demo, exporters, hub, llm, media, outputs, phone_inbox, pipeline, prompts, secret_store, store, webcam
+from . import __version__, access, ccmcp, ccsignin, config, demo, exporters, hub, llm, media, outputs, phone_inbox, pipeline, prompts, secret_store, store, webcam
 
 STATIC = config.ROOT / "static"
 VIDEO_EXT = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".ts",
@@ -24,11 +24,14 @@ hub.build().mount(app)
 EXTRA = set(os.environ.get("KTSCRIBE_HOSTS", "").lower().split(",")) - {""}       # behind a sign-in of the person's own
 LOCAL = {"127.0.0.1", "localhost", "[::1]"} | EXTRA
 ACCESS = access.from_env()
+DOOR = ccsignin.Door("KTSCRIBE", "Pocket Scribe")       # on a server every request passes it, and nobody is "on this computer"
 
 
 @app.middleware("http")
 async def _only_this_page(request: Request, call_next):
     """Another website open in the same browser can't read or change anything here, and from outside only listed people can."""
+    if DOOR.server:
+        return await call_next(request)
     host = request.headers.get("host", "")
     origin = request.headers.get("origin")
     name = re.sub(r":\d+$", "", host).lower()
@@ -41,6 +44,14 @@ async def _only_this_page(request: Request, call_next):
         if request.url.path.rstrip("/") == "/mcp":        # Command Center runs on this computer
             return JSONResponse({"detail": "Not here."}, status_code=404)
     return await call_next(request)
+
+
+def _ready() -> bool:
+    return os.access(config.SESSIONS_DIR, os.W_OK)
+
+
+if DOOR.server:
+    app.add_middleware(ccsignin.Guard, door=DOOR, ready=_ready)       # added last, so it is the outermost
 
 
 @app.on_event("startup")
@@ -132,6 +143,8 @@ def health(fresh: bool = False):
 @app.post("/api/quit")
 def quit_app():
     """Stop the server (used by the Quit button when Pocket Scribe Desktop runs without a console window)."""
+    if config.SERVER:
+        raise HTTPException(409, "On a server, stop the container instead.")
     threading.Timer(0.5, lambda: os._exit(0)).start()
     return {"ok": True}
 

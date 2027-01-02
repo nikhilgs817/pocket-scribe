@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = os.environ.get("KTSCRIBE_DEMO") == "1"
+SERVER = os.environ.get("KTSCRIBE_SERVER", "").strip().lower() in ("1", "true", "yes", "on")    # in a container, see docs/SERVER.md
 DATA_DIR = Path(os.environ.get("KTSCRIBE_DATA", ROOT / "data" / "demo" if DEMO else ROOT / "data"))
 SESSIONS_DIR = DATA_DIR / "sessions"
 SETTINGS_FILE = DATA_DIR / "settings.json"

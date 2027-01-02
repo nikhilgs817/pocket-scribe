@@ -12,8 +12,9 @@
 <p align="center">
   <a href="https://github.com/nikhilgs817/pocket-scribe/releases/latest"><b>Download</b></a> ·
   <a href="docs/INSTALL.md"><b>Install</b></a> ·
-  <a href="docs/user-guide.md"><b>User guide</b></a> ·
+  <a href="docs/USER-GUIDE.md"><b>User guide</b></a> ·
   <a href="docs/OPERATIONS.md"><b>Automation and backups</b></a> ·
+  <a href="docs/SERVER.md"><b>On a server</b></a> ·
   <a href="CHANGELOG.md"><b>What's new</b></a>
 </p>
 
@@ -99,15 +100,23 @@ The **Automation Hub** picks up phone recordings, makes a backup every night and
 
 ## Privacy
 
-- The app listens only on `127.0.0.1`, so nobody else on your network can open it.
+- The app listens only on `127.0.0.1`, so nobody else on your network can open it. On a server, everything is behind sign-in.
 - Recordings and documents stay in the app's `data` folder, and in your own Google Drive if you use the phone.
 - API keys are kept in the computer's credential store, never in a file, and never shown again.
 - The phone can only see the Drive files it made itself (`drive.file`).
 
-## Not there yet
+## On a server
 
-- Setup is for Windows. There is no installer for Mac, and no container image or Helm chart. On Mac and Linux you can run it from source: `pip install -r requirements.txt && python run.py`.
-- The Android app isn't a download yet. You [build it yourself](docs/INSTALL.md#5-pocket-scribe-on-the-phone), because Google ties its Drive sign-in to your own key.
+The same app runs on a home server or a Kubernetes cluster, for `amd64` and `arm64`, behind Google sign-in and a list of people. There is a container image, a [Compose file](compose.yaml) and a [Helm chart](deploy/chart). See [Run it on a server](docs/SERVER.md).
+
+## Exceptions to the standard
+
+What Pocket Scribe doesn't do yet, or does differently from its sister apps:
+
+- **Mac.** There is no installer for it. Run it from source: `pip install -r requirements.txt && python run.py`.
+- **Setup on Windows** is a file you double-click, and it shows a black window while it works. It isn't signed.
+- **The Android app isn't a download.** You [build it yourself](docs/INSTALL.md#5-pocket-scribe-on-the-phone), because Google ties its Drive sign-in to your own key.
+- **On a server** there are no recordings straight from the phone, no Command Center and no AI Bridge. [Why](docs/SERVER.md#what-is-different-on-a-server).
 
 ## For developers
 
@@ -118,3 +127,10 @@ The **Automation Hub** picks up phone recordings, makes a backup every night and
 | `pocket-scribe/` | The Android app (Kotlin) |
 | `tests/` | `python -m pytest -q tests` |
 | `scripts/take_pictures.py` | Retakes every picture in the docs from the demo recordings |
+| `deploy/chart/`, `Dockerfile`, `compose.yaml` | For a server |
+
+More: [how it is built](docs/ARCHITECTURE.md) · [connecting other programs](docs/CONNECT.md) · [security](SECURITY.md) · [for coding agents](AGENTS.md)
+
+## Licence
+
+[MIT](LICENSE). Pocket Scribe stands on other people's work, each under its own licence: [Whisper](https://github.com/openai/whisper) through [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT), [FastAPI](https://github.com/fastapi/fastapi) (MIT), [FFmpeg](https://ffmpeg.org/legal.html) (LGPL and GPL; it is run as a separate program), and the fonts Red Hat Display and Red Hat Text ([OFL](static/FONTS-LICENSE.txt)).

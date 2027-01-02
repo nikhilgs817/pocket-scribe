@@ -1,5 +1,12 @@
 # What's new
 
+## 2.5.0 · Desktop and server
+
+- **On a server.** A container image for amd64 and arm64, a Compose file and a Helm chart. The page sits behind Google sign-in, another OpenID Connect provider or a gateway, with a list of who may come in. Until that is set up whole, nobody gets in. See [Run it on a server](docs/SERVER.md).
+- **Guides.** New: [server](docs/SERVER.md), [connect](docs/CONNECT.md), [how it is built](docs/ARCHITECTURE.md), [security](SECURITY.md) and [for coding agents](AGENTS.md).
+- **Licence.** Pocket Scribe is now under the [MIT licence](LICENSE).
+- On a PC nothing changes.
+
 ## 2.4.0 · Desktop
 
 - **Start with Windows.** A switch in the Automation Hub starts Pocket Scribe, hidden, when you sign in. Command Center shows the same switch. Windows only, and off until you turn it on.

@@ -1,0 +1,14 @@
+{{- $app := dict "port" 8766 "uid" 10001 "dataPath" "/data" "health" "/healthz" "ready" "/readyz" }}
+{{- $url := .Values.publicUrl }}
+{{- if and (not $url) .Values.ingress.enabled .Values.ingress.host }}{{- $url = printf "https://%s" .Values.ingress.host }}{{- end }}
+{{- $env := dict
+  "KTSCRIBE_PUBLIC_URL" $url
+  "KTSCRIBE_ALLOWED_EMAILS" (join "," .Values.signIn.allowedEmails)
+  "KTSCRIBE_SESSION_HOURS" .Values.signIn.sessionHours
+  "KTSCRIBE_OIDC_ISSUER" .Values.signIn.oidc.issuer
+  "KTSCRIBE_GATEWAY_JWKS_URL" .Values.signIn.gateway.jwksUrl
+  "KTSCRIBE_GATEWAY_AUDIENCE" .Values.signIn.gateway.audience
+  "KTSCRIBE_GATEWAY_ISSUER" .Values.signIn.gateway.issuer
+  "KTSCRIBE_GATEWAY_HEADER" .Values.signIn.gateway.header
+}}
+{{ include "app-base.all" (dict "ctx" . "app" $app "env" $env) }}

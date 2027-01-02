@@ -11,7 +11,7 @@ Pocket Scribe has two parts. **Pocket Scribe Desktop** runs on your PC and works
 - [6. Check it end to end](#6-check-it-end-to-end)
 - [Update, move or remove](#update-move-or-remove)
 
-> Prefer to have Claude do the PC part? Paste the [Cowork install prompt](COWORK-INSTALL-PROMPT.md) into Claude Cowork on the PC.
+> For a home server or Kubernetes, see [Run it on a server](SERVER.md).
 
 ## What you need
 
@@ -135,7 +135,7 @@ Google needs to know your build of the app before it lets it upload to Drive. Yo
 3. Within a minute or two it appears on the PC and starts by itself. If **From your phone** in the sidebar is off, it waits for you instead.
 4. When it's done, the document, invite and zip are also in **My Drive › Pocket Scribe › Outputs**.
 
-If something doesn't arrive, see [Troubleshooting](user-guide.md#troubleshooting).
+If something doesn't arrive, see [Troubleshooting](USER-GUIDE.md#troubleshooting).
 
 ## Update, move or remove
 
@@ -147,3 +147,5 @@ If something doesn't arrive, see [Troubleshooting](user-guide.md#troubleshooting
 | Another port | Set `KTSCRIBE_PORT=8800` before starting `start.bat` |
 | See what went wrong | `start.bat` shows the messages, and they are kept in `data\server.log` |
 | Remove | **Settings › Look › Stop**, then delete the icons and the folder. This deletes your recordings too |
+
+Prefer to have Claude do the PC part? There is a [prompt for Claude Cowork](extra/cowork-install-prompt.md).
