@@ -1,6 +1,7 @@
 fastapi>=0.115
 uvicorn>=0.30
 faster-whisper>=1.1.1
+av>=11,<19    # 19 no longer takes what faster-whisper 1.2 gives it, so every transcript failed
 imageio-ffmpeg>=0.5
 numpy
 pillow

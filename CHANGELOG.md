@@ -3,6 +3,7 @@
 ## 2.5.0 · Desktop and server
 
 - **On a server.** A container image for amd64 and arm64, a Compose file and a Helm chart. The page sits behind Google sign-in, another OpenID Connect provider or a gateway, with a list of who may come in. Until that is set up whole, nobody gets in. See [Run it on a server](docs/SERVER.md).
+- **Fixed: no transcript after a new installation.** A package that Pocket Scribe brings changed at the end of 2026, and every recording stopped at "Transcript". The fitting version is now fixed, and a test watches it. A copy that already worked is not affected.
 - **Guides.** New: [server](docs/SERVER.md), [connect](docs/CONNECT.md), [how it is built](docs/ARCHITECTURE.md), [security](SECURITY.md) and [for coding agents](AGENTS.md).
 - **Licence.** Pocket Scribe is now under the [MIT licence](LICENSE).
 - On a PC nothing changes.
